@@ -1,4 +1,5 @@
-import 'package:drift/drift.dart' show Value;
+import 'dart:convert';
+import 'package:drift/drift.dart' show Value, OrderingTerm;
 
 import '../storage/app_database.dart';
 import '../utils/uuid.dart';
@@ -39,6 +40,33 @@ class ClinicalOfflineRepository {
   final SyncOutboxRepository _outbox;
 
   AppDatabase get database => _db;
+
+  Future<String> _draftKey() async {
+    final profile = await _db.currentUserProfile();
+    if (profile == null) throw StateError('No hay perfil local.');
+    return 'attention_draft:${profile.institutionId}:${profile.id}';
+  }
+
+  Future<void> saveDraft(Map<String, dynamic> draft) async =>
+      _db.setSyncMetadata(await _draftKey(), jsonEncode(draft));
+
+  Future<Map<String, dynamic>?> loadDraft() async {
+    final raw = await _db.syncMetadataValue(await _draftKey());
+    return raw == null ? null : jsonDecode(raw) as Map<String, dynamic>;
+  }
+
+  Future<Patient?> patientById(String id) async {
+    final row = await _db.patientLocalById(id);
+    return row == null ? null : _toPatient(row);
+  }
+
+  Future<List<String>> _dependencies(String aggregateId) async {
+    final rows = await (_db.select(_db.syncOutbox)
+          ..where((t) => t.aggregateId.equals(aggregateId))
+          ..orderBy([(t) => OrderingTerm.asc(t.id)]))
+        .get();
+    return rows.map((row) => row.operationId).toList();
+  }
 
   Future<ClinicalWrite<PatientsLocalData>> createPatient({
     required String institutionId,
@@ -143,11 +171,22 @@ class ClinicalOfflineRepository {
     String? selectedSyringeId,
     String? selectedDropperId,
     String? selectedObservationId,
+    String? id,
+    String? lotId,
+    Map<String, dynamic>? provisionalLot,
+    String? syringeLot,
+    String? diluent,
+    int? vialCount,
+    String? customObservation,
     List<String> dependencies = const [],
   }) async {
-    final doseId = uuidV4();
+    final doseId = id ?? uuidV4();
+    final existing = await _db.appliedDoseLocalById(doseId);
+    if (existing != null) {
+      return ClinicalWrite(entity: existing, operationId: doseId);
+    }
     final operation = SyncOperation(
-      operationId: uuidV4(),
+      operationId: doseId,
       commandType: SyncCommandType.registerAppliedDose,
       aggregateId: doseId,
       payload: CommandPayloads.registerAppliedDose(
@@ -163,6 +202,12 @@ class ClinicalOfflineRepository {
         selectedSyringeId: selectedSyringeId,
         selectedDropperId: selectedDropperId,
         selectedObservationId: selectedObservationId,
+        lotId: lotId,
+        provisionalLot: provisionalLot,
+        syringeLot: syringeLot,
+        diluent: diluent,
+        vialCount: vialCount,
+        customObservation: customObservation,
       ),
       summary: 'Vacuna aplicada - $vaccineNameSnapshot',
       dependencies: dependencies,
@@ -176,6 +221,8 @@ class ClinicalOfflineRepository {
           vaccineId: Value(vaccineId),
           status: 'REGISTERED',
           appliedAt: _epoch(applicationDate) ?? _epochNow(),
+          lot: Value(lotNumber),
+          details: Value(jsonEncode(operation.payload)),
           vaccineNameSnapshot: vaccineNameSnapshot,
           doseLabelSnapshot: Value(doseLabelSnapshot),
           syncState: SyncAggregateState.pendingSync.value,
@@ -247,6 +294,9 @@ class ClinicalOfflineRepository {
   }
 
   Future<Patient> createPatientLocal(NewPatientInput input) async {
+    final existing = await findPatients(
+      documentType: input.documentType, documentNumber: input.documentNumber);
+    if (existing.isNotEmpty) return existing.first;
     final write = await createPatient(
       institutionId: await _institutionId(),
       input: input,
@@ -273,7 +323,7 @@ class ClinicalOfflineRepository {
       latitude: latitude,
       longitude: longitude,
       summary: summary,
-      dependencies: dependencies,
+      dependencies: {...dependencies, ...await _dependencies(patientId)}.toList(),
     );
     return _toAttention(write.entity);
   }
@@ -291,6 +341,13 @@ class ClinicalOfflineRepository {
     String? selectedSyringeId,
     String? selectedDropperId,
     String? selectedObservationId,
+    String? id,
+    String? lotId,
+    Map<String, dynamic>? provisionalLot,
+    String? syringeLot,
+    String? diluent,
+    int? vialCount,
+    String? customObservation,
     List<String> dependencies = const [],
   }) async {
     final write = await registerDose(
@@ -306,7 +363,14 @@ class ClinicalOfflineRepository {
       selectedSyringeId: selectedSyringeId,
       selectedDropperId: selectedDropperId,
       selectedObservationId: selectedObservationId,
-      dependencies: dependencies,
+      id: id,
+      lotId: lotId,
+      provisionalLot: provisionalLot,
+      syringeLot: syringeLot,
+      diluent: diluent,
+      vialCount: vialCount,
+      customObservation: customObservation,
+      dependencies: {...dependencies, ...await _dependencies(attentionId)}.toList(),
     );
     return _toDose(write.entity);
   }
@@ -315,9 +379,16 @@ class ClinicalOfflineRepository {
     required String attentionId,
     List<String> dependencies = const [],
   }) async {
+    final attention = await _db.attentionLocalById(attentionId);
+    if (attention?.status == 'COMPLETED') return attentionLocalWithDoses(attentionId);
+    final doseRows = await _db.appliedDosesLocalByAttention(attentionId);
+    final parents = {...dependencies, ...await _dependencies(attentionId)};
+    for (final dose in doseRows) {
+      parents.addAll(await _dependencies(dose.id));
+    }
     await completeAttention(
       attentionId: attentionId,
-      dependencies: dependencies,
+      dependencies: parents.toList(),
     );
     return attentionLocalWithDoses(attentionId);
   }
@@ -329,6 +400,40 @@ class ClinicalOfflineRepository {
     }
     final doseRows = await _db.appliedDosesLocalByAttention(attentionId);
     return _toAttention(attention, doseRows.map(_toDose).toList());
+  }
+
+  Future<Attention> updateAttentionLocal(
+    String attentionId, Map<String, dynamic> details,
+  ) async {
+    final row = await _db.attentionLocalById(attentionId);
+    if (row == null || row.status == 'COMPLETED') {
+      throw StateError('La atención no es editable.');
+    }
+    final payload = {
+      ...jsonDecode(row.details) as Map<String, dynamic>,
+      ...details,
+    };
+    final operation = SyncOperation(
+      operationId: uuidV4(), aggregateId: attentionId,
+      commandType: SyncCommandType.updateAttention,
+      payload: payload,
+      dependencies: await _dependencies(attentionId),
+      summary: 'Detalles de atención',
+    );
+    await _outbox.commitLocalWrite(
+      operation: operation,
+      writeLocal: () async {
+        await (_db.update(_db.attentionsLocal)..where((t) => t.id.equals(attentionId)))
+            .write(AttentionsLocalCompanion(
+              details: Value(jsonEncode(payload)),
+              observations: Value(payload['observations'] as String?),
+              attentionDate: payload['attentionDate'] == null
+                  ? const Value.absent() : Value(_epoch(payload['attentionDate'] as String)),
+              syncState: Value(SyncAggregateState.pendingSync.value),
+            ));
+      },
+    );
+    return attentionLocalWithDoses(attentionId);
   }
 
   Patient _toPatient(PatientsLocalData row) => Patient(
@@ -356,6 +461,9 @@ class ClinicalOfflineRepository {
     observations: row.observations,
     latitude: row.latitude,
     longitude: row.longitude,
+    completeScheme: (jsonDecode(row.details) as Map)['completeScheme'] as bool? ?? false,
+    paiwebRegistered: (jsonDecode(row.details) as Map)['paiwebRegistered'] as bool? ?? false,
+    paiwebNotRegisteredReason: (jsonDecode(row.details) as Map)['paiwebNotRegisteredReason'] as String?,
   );
 
   AppliedDose _toDose(AppliedDosesLocalData row) => AppliedDose(

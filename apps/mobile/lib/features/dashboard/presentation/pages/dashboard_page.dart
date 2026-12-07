@@ -7,6 +7,7 @@ import '../../../../core/auth/offline_access.dart';
 import '../../../../core/network/network_info.dart';
 import '../../../../core/presentation/widgets/app_snackbar.dart';
 import '../../../../core/presentation/widgets/sync_pending_sheet.dart';
+import '../../../../core/presentation/widgets/offline_sync_banner.dart';
 import '../../../../core/synchronization/sync_status_controller.dart';
 import '../../../admin/presentation/admin_controller.dart';
 import '../../../admin/presentation/pages/admin_page.dart';
@@ -132,6 +133,7 @@ class _DashboardPageState extends State<DashboardPage> {
     super.initState();
     _liveReason = widget.offlineReason;
     unawaited(widget.syncStatusController?.refresh());
+    widget.syncStatusController?.addListener(_onSyncConnectionChanged);
     final networkInfo = widget.networkInfo;
     if (networkInfo != null) {
       _connectivitySub = networkInfo.connectivityChanges.listen(
@@ -143,6 +145,10 @@ class _DashboardPageState extends State<DashboardPage> {
   @override
   void didUpdateWidget(DashboardPage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.syncStatusController != widget.syncStatusController) {
+      oldWidget.syncStatusController?.removeListener(_onSyncConnectionChanged);
+      widget.syncStatusController?.addListener(_onSyncConnectionChanged);
+    }
     if (oldWidget.offlineReason != widget.offlineReason) {
       _liveReason = widget.offlineReason;
     }
@@ -150,8 +156,31 @@ class _DashboardPageState extends State<DashboardPage> {
 
   @override
   void dispose() {
+    widget.syncStatusController?.removeListener(_onSyncConnectionChanged);
     _connectivitySub?.cancel();
     super.dispose();
+  }
+
+  void _onSyncConnectionChanged() {
+    if (!mounted) return;
+    final state = widget.syncStatusController?.connection;
+    final reason = switch (state) {
+      SyncConnectionState.online => null,
+      SyncConnectionState.offline => OfflineReason.noNetwork,
+      _ => OfflineReason.backendUnavailable,
+    };
+    if (_liveReason != reason) setState(() => _liveReason = reason);
+  }
+
+  Widget _withConnectionStatus(Widget child) {
+    final controller = widget.syncStatusController;
+    if (controller == null) return child;
+    return Column(
+      children: [
+        OfflineSyncBanner(controller: controller),
+        Expanded(child: child),
+      ],
+    );
   }
 
   /// Solo etiqueta visual: con conectividad del dispositivo el motivo de la
@@ -758,7 +787,7 @@ class _DashboardPageState extends State<DashboardPage> {
             isSuperAdmin: _isSuperAdminView,
             showGeography: _canSeeGeography,
           ),
-          Expanded(child: bodyWithBanner),
+          Expanded(child: _withConnectionStatus(bodyWithBanner)),
         ],
       ),
     );
@@ -830,7 +859,8 @@ class _DashboardPageState extends State<DashboardPage> {
                 ),
               ),
             ),
-          if (widget.sessionStatus == SessionStatus.offlineAuthorized)
+          if (widget.syncStatusController == null &&
+              widget.sessionStatus == SessionStatus.offlineAuthorized)
             _ConnectionStatusButton(
               reason: _liveReason ?? OfflineReason.noNetwork,
             ),
@@ -847,7 +877,7 @@ class _DashboardPageState extends State<DashboardPage> {
           const SizedBox(width: 8),
         ],
       ),
-      body: body,
+      body: _withConnectionStatus(body),
       bottomNavigationBar: _LegacyNavBar(
         destinations: destinations,
         selectedIndex: selectedIndex,
@@ -1533,7 +1563,9 @@ class _DashboardContentState extends State<_DashboardContent> {
     super.initState();
     widget.metricsController?.addListener(_onControllerUpdated);
     widget.syncStatusController?.addListener(_onControllerUpdated);
-    widget.syncStatusController?.refresh();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(widget.syncStatusController?.refresh());
+    });
     final hasData =
         widget.metricsController != null &&
         (widget.metricsController!.summary != MetricsSummary.empty ||

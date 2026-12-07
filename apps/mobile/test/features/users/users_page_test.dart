@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tu_vacuna_pai/core/auth/offline_access.dart';
@@ -20,75 +21,82 @@ void main() {
     permissions: ['USER_MANAGE'],
   );
 
-  testWidgets('UsersPage muestra skeleton shimmer mientras carga vacunadores y luego muestra el listado', (tester) async {
-    tester.view.physicalSize = const Size(1080, 2400);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(() => tester.view.resetPhysicalSize());
+  testWidgets(
+    'UsersPage muestra skeleton shimmer mientras carga vacunadores y luego muestra el listado',
+    (tester) async {
+      // Esta prueba verifica la lista móvil; a partir de 960 px se usa otra vista.
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
 
-    final completer = Completer<List<Vaccinator>>();
-    final repo = _AsyncUsersRepository(completer);
+      final completer = Completer<List<Vaccinator>>();
+      final repo = _AsyncUsersRepository(completer);
 
-    final controller = UsersController(
-      sessionManager: FakeSessionManager('token-123'),
-      createVaccinator: CreateVaccinator(repo),
-      listUsers: ListUsers(repo),
-      updateUser: UpdateUser(repo),
-    );
+      final controller = UsersController(
+        sessionManager: FakeSessionManager('token-123'),
+        createVaccinator: CreateVaccinator(repo),
+        listUsers: ListUsers(repo),
+        updateUser: UpdateUser(repo),
+      );
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: UsersPage(
-            controller: controller,
-            institutionId: 'inst-1',
-            offline: online,
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: UsersPage(
+              controller: controller,
+              institutionId: 'inst-1',
+              offline: online,
+            ),
           ),
         ),
-      ),
-    );
+      );
 
-    // 1. Estado de carga inicial: debe mostrar ShimmerLoading con 5 skeleton tiles
-    await tester.pump(const Duration(milliseconds: 50));
-    expect(find.byType(ShimmerLoading), findsOneWidget);
-    expect(find.byKey(const ValueKey('users_skeleton')), findsOneWidget);
+      // 1. Estado de carga inicial: debe mostrar ShimmerLoading con 5 skeleton tiles
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byType(ShimmerLoading), findsOneWidget);
+      expect(find.byKey(const ValueKey('users_skeleton')), findsOneWidget);
 
-    // 2. Resolver la carga de usuarios
-    completer.complete([
-      const Vaccinator(
-        id: 'u-1',
-        email: 'ana.lopez@hospital.gov.co',
-        fullName: 'Dra. Ana Lopez',
-        institutionId: 'inst-1',
-        roles: ['VACCINATOR'],
-        status: 'ACTIVE',
-        documentType: 'CC',
-        documentNumber: '1098765432',
-      ),
-      const Vaccinator(
-        id: 'u-2',
-        email: 'carlos.ruiz@hospital.gov.co',
-        fullName: 'Enf. Carlos Ruiz',
-        institutionId: 'inst-1',
-        roles: ['VACCINATOR'],
-        status: 'INACTIVE',
-        documentType: 'CC',
-        documentNumber: '55667788',
-      ),
-    ]);
+      // 2. Resolver la carga de usuarios
+      completer.complete([
+        const Vaccinator(
+          id: 'u-1',
+          email: 'ana.lopez@hospital.gov.co',
+          fullName: 'Dra. Ana Lopez',
+          institutionId: 'inst-1',
+          roles: ['VACCINATOR'],
+          status: 'ACTIVE',
+          documentType: 'CC',
+          documentNumber: '1098765432',
+        ),
+        const Vaccinator(
+          id: 'u-2',
+          email: 'carlos.ruiz@hospital.gov.co',
+          fullName: 'Enf. Carlos Ruiz',
+          institutionId: 'inst-1',
+          roles: ['VACCINATOR'],
+          status: 'INACTIVE',
+          documentType: 'CC',
+          documentNumber: '55667788',
+        ),
+      ]);
 
-    // 3. Animar transición (AnimatedSwitcher 300ms)
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+      // 3. Animar transición (AnimatedSwitcher 300ms)
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
 
-    // Skeleton desaparece y se muestra la lista real
-    expect(find.byKey(const ValueKey('users_skeleton')), findsNothing);
-    expect(find.byKey(const ValueKey('loaded_users')), findsOneWidget);
-    expect(find.text('Dra. Ana Lopez'), findsOneWidget);
-    expect(find.text('Enf. Carlos Ruiz'), findsOneWidget);
-    expect(find.text('CC 1098765432 · ana.lopez@hospital.gov.co'), findsOneWidget);
-    expect(find.text('ACTIVO'), findsOneWidget);
-    expect(find.text('INACTIVO'), findsOneWidget);
-  });
+      // Skeleton desaparece y se muestra la lista real
+      expect(find.byKey(const ValueKey('users_skeleton')), findsNothing);
+      expect(find.byKey(const ValueKey('loaded_users')), findsOneWidget);
+      expect(find.text('Dra. Ana Lopez'), findsOneWidget);
+      expect(find.text('Enf. Carlos Ruiz'), findsOneWidget);
+      expect(
+        find.text('CC 1098765432 · ana.lopez@hospital.gov.co'),
+        findsOneWidget,
+      );
+      expect(find.text('ACTIVO'), findsOneWidget);
+      expect(find.text('INACTIVO'), findsOneWidget);
+    },
+  );
 }
 
 class _AsyncUsersRepository implements UsersRepository {

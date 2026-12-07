@@ -83,6 +83,8 @@ class FakeReportsRepository implements ReportsRepository {
 class FakeSyncStatusController extends ChangeNotifier
     implements SyncStatusController {
   @override
+  SyncConnectionState get connection => SyncConnectionState.online;
+  @override
   int get pendingCount => 0;
 
   @override

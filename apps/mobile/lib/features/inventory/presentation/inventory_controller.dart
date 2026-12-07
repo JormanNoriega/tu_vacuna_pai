@@ -152,6 +152,21 @@ class InventoryController extends AsyncController {
   }
 
   /// Solo lectura: null representa un fallo, no una lista vacía.
+  Future<List<Map<String, dynamic>>?> loadPendingClinicalLots(
+    String institution,
+  ) async {
+    List<Map<String, dynamic>>? result;
+    await execute((token) async {
+      result = await api.inventoryList(
+        token,
+        institution,
+        'clinical-lots/pending',
+      );
+    });
+    return result;
+  }
+
+  /// Solo lectura: null representa un fallo, no una lista vacía.
   Future<List<Map<String, dynamic>>?> loadPendingFollowUps(
     String institution,
   ) async {

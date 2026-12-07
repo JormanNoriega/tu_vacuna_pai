@@ -1,7 +1,7 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'features/inventory/presentation/inventory_controller.dart';
+import 'features/inventory/data/clinical_lot_repository.dart';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -69,13 +69,33 @@ Future<void> main() async {
   final appDatabase = await AppDatabase.open(secureStorage);
   final localSessionStore = LocalSessionStore(appDatabase);
   final syncOutbox = SyncOutboxRepository(appDatabase);
+  final clinicalLots = ClinicalLotRepository(appDatabase, apiClient);
+  final catalogRepository = CatalogRepositoryImpl(apiClient, appDatabase);
+  final authRepository = SupabaseAuthRepository(
+    apiClient,
+    sessionManager,
+    localSessionStore,
+    networkInfo,
+  );
   final syncEngine = SyncEngine(
+    networkInfo: networkInfo,
     apiClient: apiClient,
     outbox: syncOutbox,
     database: appDatabase,
     sessionManager: sessionManager,
+    refreshSession: () async {
+      final session = await sessionManager.loadSession();
+      if (session != null && !session.expiresAt.isAfter(DateTime.now())) {
+        await authRepository.restoreSession();
+      }
+    },
+    refreshLocalCatalogs: (token) async {
+      await catalogRepository.refreshEffectiveCatalog(token);
+      await clinicalLots.refresh(token);
+    },
   );
   final syncStatusController = SyncStatusController(
+    networkInfo: networkInfo,
     outbox: syncOutbox,
     engine: syncEngine,
   );
@@ -87,12 +107,6 @@ Future<void> main() async {
   final clinicalOfflineRepository = ClinicalOfflineRepository(
     database: appDatabase,
     outboxRepository: syncOutbox,
-  );
-  final authRepository = SupabaseAuthRepository(
-    apiClient,
-    sessionManager,
-    localSessionStore,
-    networkInfo,
   );
 
   final adminRepository = AdminRepositoryImpl(apiClient);
@@ -116,7 +130,6 @@ Future<void> main() async {
     listUsers: ListUsers(usersRepository),
     updateUser: UpdateUser(usersRepository),
   );
-  final catalogRepository = CatalogRepositoryImpl(apiClient, appDatabase);
   final catalogController = CatalogController(
     sessionManager: sessionManager,
     repository: catalogRepository,
@@ -150,6 +163,7 @@ Future<void> main() async {
     cancelDose: CancelDose(attentionsRepository),
     listPatientAttentions: ListPatientAttentions(attentionsRepository),
     offlineRepository: clinicalOfflineRepository,
+    lotRepository: clinicalLots,
   );
   final historyController = HistoryController(
     sessionManager: sessionManager,
@@ -221,7 +235,5 @@ Future<void> main() async {
     ),
   );
 
-  if (!kIsWeb) {
-    syncScheduler.start();
-  }
+  syncScheduler.start();
 }

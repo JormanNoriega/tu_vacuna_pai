@@ -4,7 +4,7 @@ import 'package:sqlite3/sqlite3.dart';
 import 'package:tu_vacuna_pai/core/storage/app_database.dart';
 
 void main() {
-  for (final version in [4, 5, 6]) {
+  for (final version in [4, 5, 6, 7]) {
     test(
       'migra desde V$version sin perder datos ni duplicar columnas',
       () async {
@@ -45,11 +45,21 @@ void main() {
             completed_at INTEGER,
             observations TEXT,
             cancel_reason TEXT,
+            ${version >= 7 ? 'latitude REAL, longitude REAL,' : ''}
             version INTEGER NOT NULL,
             sync_state TEXT NOT NULL,
             updated_at INTEGER NOT NULL
           )
         ''');
+          sqlite.execute('''
+            CREATE TABLE applied_doses_local (
+              id TEXT PRIMARY KEY, attention_id TEXT NOT NULL,
+              vaccine_id TEXT, status TEXT NOT NULL, applied_at INTEGER NOT NULL,
+              administered_by TEXT, lot TEXT, vaccine_name_snapshot TEXT NOT NULL,
+              dose_label_snapshot TEXT, catalog_version INTEGER,
+              sync_state TEXT NOT NULL, updated_at INTEGER NOT NULL
+            )
+          ''');
           sqlite.execute('''
           INSERT INTO sync_outbox
             (operation_id, command_type, aggregate_id, payload, status, created_at, updated_at)
@@ -78,18 +88,19 @@ void main() {
             .get();
         final attentions = await db
             .customSelect(
-              'SELECT id, latitude, longitude FROM attentions_local',
+              'SELECT id, latitude, longitude, details FROM attentions_local',
             )
             .get();
         if (version >= 5) {
           expect(outbox.single.read<String>('operation_id'), 'op1');
           expect(
             outbox.single.readNullable<String>('summary'),
-            version == 6 ? 'pendiente' : null,
+            version >= 6 ? 'pendiente' : null,
           );
           expect(attentions.single.read<String>('id'), 'a1');
           expect(attentions.single.readNullable<double>('latitude'), isNull);
           expect(attentions.single.readNullable<double>('longitude'), isNull);
+          expect(attentions.single.read<String>('details'), '{}');
         } else {
           expect(outbox, isEmpty);
           expect(attentions, isEmpty);
@@ -97,7 +108,7 @@ void main() {
         final schemaVersion = await db
             .customSelect('PRAGMA user_version')
             .getSingle();
-        expect(schemaVersion.read<int>('user_version'), 7);
+        expect(schemaVersion.read<int>('user_version'), 8);
       },
     );
   }

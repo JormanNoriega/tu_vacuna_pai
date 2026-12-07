@@ -222,6 +222,8 @@ class PatientServiceTest {
         null);
     when(processedOperations.find(OPERATION_ID, PatientResponse.class))
         .thenReturn(Optional.of(original));
+    when(identity.resolve(ACTOR_ID))
+        .thenReturn(PatientTestFixtures.vaccinator(ACTOR_ID, INSTITUTION_ID));
 
     PatientResponse response =
         service.create(ACTOR_ID, OPERATION_ID, PatientTestFixtures.request("99999999"));

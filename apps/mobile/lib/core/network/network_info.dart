@@ -5,9 +5,8 @@ abstract interface class NetworkInfo {
   /// True si hay alguna conexion de red disponible.
   Future<bool> get isConnected;
 
-  /// Stream que emite la conectividad del dispositivo ante cambios. Se usa
-  /// SOLO para ajustar la etiqueta visual del banner offline; NO autoriza ni
-  /// desautoriza operaciones (eso lo decide OfflineAuthorizationService).
+  /// Red disponible, no prueba de acceso al servidor. Actualiza el estado
+  /// visual y dispara sincronización; no autoriza operaciones clínicas.
   Stream<bool> get connectivityChanges;
 }
 

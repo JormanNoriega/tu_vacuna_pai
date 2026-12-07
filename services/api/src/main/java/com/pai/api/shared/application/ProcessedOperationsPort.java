@@ -10,6 +10,11 @@ import java.util.UUID;
  * no depende del servicio concreto de sincronizacion.
  */
 public interface ProcessedOperationsPort {
+  void lock(String operationId);
+
+  void validateReplay(String operationId, String commandType, UUID institutionId, Object payload);
+
+  void validateIdentity(String operationId, String commandType, UUID aggregateId, UUID institutionId);
 
   /** Respuesta original de una operacion ya procesada, si existe. */
   <T> Optional<T> find(String operationId, Class<T> type);

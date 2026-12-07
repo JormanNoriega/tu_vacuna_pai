@@ -14,6 +14,14 @@ class CatalogRepositoryImpl implements CatalogRepository {
   final AppDatabase database;
 
   static const _effectiveCatalogKey = 'effective_catalog_v1';
+  Future<String> _effectiveKey() async {
+    final profile = await database.currentUserProfile();
+    if (profile == null) {
+      throw StateError('No hay perfil local para consultar el catálogo.');
+    }
+    return '$_effectiveCatalogKey:${profile.institutionId}:${profile.id}';
+  }
+
   static const _departmentsKey = 'geo_departments_v1';
   static const _countriesKey = 'geo_countries_v1';
   static const _referenceCatalogsKey = 'reference_catalogs_v1';
@@ -38,14 +46,26 @@ class CatalogRepositoryImpl implements CatalogRepository {
   Future<void> _cacheJsonList(String key, List<Map<String, dynamic>> value) =>
       database.setSyncMetadata(key, jsonEncode(value));
 
+  Future<void> refreshEffectiveCatalog(String token) async {
+    final key = await _effectiveKey();
+    final raw = await api.getEffectiveCatalog(token);
+    if (key == await _effectiveKey()) await _cacheJsonList(key, raw);
+  }
+
   @override
   Future<List<EffectiveVaccine>> listEffectiveCatalog(String token) async {
+    final key = await _effectiveKey();
+    final local = await _cachedJsonList(key);
+    if (local != null) return local.map(EffectiveVaccine.fromJson).toList();
     try {
       final raw = await api.getEffectiveCatalog(token);
-      await _cacheJsonList(_effectiveCatalogKey, raw);
+      if (key != await _effectiveKey()) {
+        throw StateError('La sesión cambió durante la consulta del catálogo.');
+      }
+      await _cacheJsonList(key, raw);
       return raw.map(EffectiveVaccine.fromJson).toList();
     } catch (_) {
-      final cached = await _cachedJsonList(_effectiveCatalogKey);
+      final cached = await _cachedJsonList(key);
       if (cached == null || cached.isEmpty) rethrow;
       return cached.map(EffectiveVaccine.fromJson).toList();
     }

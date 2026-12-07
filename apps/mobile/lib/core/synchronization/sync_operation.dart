@@ -7,6 +7,7 @@ import 'sync_status.dart';
 enum SyncCommandType {
   createPatient('CREATE_PATIENT', 'patient'),
   createAttention('CREATE_ATTENTION', 'attention'),
+  updateAttention('UPDATE_ATTENTION', 'attention'),
   registerAppliedDose('REGISTER_APPLIED_DOSE', 'applied_dose'),
   completeAttention('COMPLETE_ATTENTION', 'attention');
 

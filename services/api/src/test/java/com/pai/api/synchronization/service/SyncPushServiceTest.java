@@ -170,7 +170,7 @@ class SyncPushServiceTest {
   }
 
   @Test
-  void never_duplicates_attention_on_retry() {
+  void retry_reaches_domain_coordinator_for_payload_validation() {
     UUID operationId = UUID.randomUUID();
     UUID aggregateId = UUID.randomUUID();
     when(identity.resolve(ACTOR_ID)).thenReturn(actor("ATTENTION_CREATE"));
@@ -182,7 +182,9 @@ class SyncPushServiceTest {
     service.push(ACTOR_ID, new SyncPushRequest(List.of(operation)));
     service.push(ACTOR_ID, new SyncPushRequest(List.of(operation)));
 
-    verify(attentions, times(1)).create(eq(ACTOR_ID), eq(operationId.toString()), any(), any());
+    // El servicio se invoca de nuevo; su coordinador idempotente valida el
+    // payload y devuelve la respuesta persistida sin repetir la escritura.
+    verify(attentions, times(2)).create(eq(ACTOR_ID), eq(operationId.toString()), any(), any());
   }
 
   @Test

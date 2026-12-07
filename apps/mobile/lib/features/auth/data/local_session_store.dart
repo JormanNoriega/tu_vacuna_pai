@@ -10,8 +10,30 @@ class LocalSessionStore {
   LocalSessionStore(this._database);
 
   final AppDatabase _database;
+  static const _ownerKey = 'clinical_database_owner_v1';
 
-  Future<void> saveProfile(AuthUser user) async {
+  Future<void> saveProfile(AuthUser user) => _database.transaction(() async {
+    final previous = await _database.currentUserProfile();
+    final owner = await _database.syncMetadataValue(_ownerKey);
+    final nextOwner = jsonEncode([user.institution.id, user.id]);
+    final knownOwner =
+        owner ??
+        (previous == null
+            ? null
+            : jsonEncode([previous.institutionId, previous.id]));
+    if (knownOwner != null && knownOwner != nextOwner) {
+      throw StateError(
+        'Este dispositivo contiene datos de otra cuenta. '
+        'Inicia sesión con la cuenta original para sincronizarlos.',
+      );
+    }
+    if (knownOwner == null &&
+        (await _database.unresolvedOutboxOperations().get()).isNotEmpty) {
+      throw StateError(
+        'No se puede identificar al dueño de los datos pendientes locales.',
+      );
+    }
+    await _database.setSyncMetadata(_ownerKey, nextOwner);
     await _database.upsertCurrentUser(
       id: user.id,
       email: user.email,
@@ -30,7 +52,7 @@ class LocalSessionStore {
       offlineWindowHours: user.offlineWindowHours,
       status: 'ACTIVE',
     );
-  }
+  });
 
   Future<AuthUser?> loadProfile() async {
     final profile = await _database.currentUserProfile();
@@ -58,7 +80,17 @@ class LocalSessionStore {
     );
   }
 
-  Future<void> clearProfile() => _database.clearCurrentUser();
+  Future<void> clearProfile() => _database.transaction(() async {
+    final profile = await _database.currentUserProfile();
+    if (profile != null &&
+        await _database.syncMetadataValue(_ownerKey) == null) {
+      await _database.setSyncMetadata(
+        _ownerKey,
+        jsonEncode([profile.institutionId, profile.id]),
+      );
+    }
+    await _database.clearCurrentUser();
+  });
 
   static List<String> _decodeList(String json) =>
       (jsonDecode(json) as List<dynamic>).cast<String>();

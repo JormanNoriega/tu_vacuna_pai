@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tu_vacuna_pai/core/presentation/widgets/app_snackbar.dart';
 import 'package:tu_vacuna_pai/core/presentation/widgets/sync_pending_sheet.dart';
+import 'package:tu_vacuna_pai/core/presentation/widgets/offline_sync_banner.dart';
 import 'package:tu_vacuna_pai/core/synchronization/sync_engine.dart';
 import 'package:tu_vacuna_pai/core/synchronization/sync_operation.dart';
 import 'package:tu_vacuna_pai/core/synchronization/sync_status.dart';
@@ -34,6 +35,14 @@ class _SyncController extends ChangeNotifier implements SyncStatusController {
   List<OutboxEntry> entries;
   @override
   bool syncing = false;
+  @override
+  SyncConnectionState connection = SyncConnectionState.online;
+
+  void setConnection(SyncConnectionState value) {
+    connection = value;
+    notifyListeners();
+  }
+
   @override
   SyncOutcome? lastOutcome;
   Completer<SyncOutcome>? _cycle;
@@ -91,6 +100,35 @@ Future<void> _open(WidgetTester tester, _SyncController controller) async {
 
 void main() {
   tearDown(AppSnackbar.dismiss);
+
+  testWidgets('estado offline y recuperación visibles con texto grande', (
+    tester,
+  ) async {
+    final controller = _SyncController([_entry('1')])
+      ..connection = SyncConnectionState.offline;
+    addTearDown(controller.dispose);
+    await tester.binding.setSurfaceSize(const Size(360, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+          child: Scaffold(body: OfflineSyncBanner(controller: controller)),
+        ),
+      ),
+    );
+    expect(find.text('Sin conexión · modo offline'), findsOneWidget);
+    expect(find.textContaining('1 cambio(s) guardado(s)'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    controller.setConnection(SyncConnectionState.checking);
+    await tester.pump();
+    expect(find.text('Comprobando conexión…'), findsOneWidget);
+    controller.setConnection(SyncConnectionState.online);
+    await tester.pump();
+    expect(find.text('Conectado al servidor'), findsOneWidget);
+    expect(find.textContaining('pendientes de confirmar'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'cerrar el panel durante el envío no cancela ni cierra otra pantalla',

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tu_vacuna_pai/features/inventory/data/clinical_lot_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tu_vacuna_pai/core/auth/offline_access.dart';
 import 'package:tu_vacuna_pai/features/attentions/domain/entities/attention.dart';
@@ -107,6 +108,7 @@ void main() {
       completeAttention: CompleteAttention(attentionsRepo),
       cancelAttention: CancelAttention(attentionsRepo),
       cancelDose: CancelDose(attentionsRepo),
+      lotRepository: _FakeLots(),
     );
   });
 
@@ -278,11 +280,14 @@ void main() {
         tester.view.devicePixelRatio = 1.0;
 
         bool finishedCalled = false;
-        bool hasDelivery = false;
+        var remoteChecks = 0;
         final submittingEvents = <bool>[];
         await tester.pumpWidget(
           createTestWidget(
-            hasReceivedLot: (_) async => hasDelivery,
+            hasReceivedLot: (_) async {
+              remoteChecks++;
+              throw Exception('Sin red');
+            },
             onFinished: () => finishedCalled = true,
             onSubmittingChanged: (val) => submittingEvents.add(val),
           ),
@@ -348,27 +353,11 @@ void main() {
         }
         await tester.tap(find.text('BCG'));
         await tester.pumpAndSettle();
-        expect(find.text('Sin entrega disponible'), findsWidgets);
-        expect(find.text('Única'), findsNothing);
-        expect(find.text('Confirmar esta dosis'), findsNothing);
-        await tester.tap(find.text('Siguiente'));
-        await tester.pumpAndSettle();
-        expect(find.text('Paso 3 de 4'), findsOneWidget);
-        expect(find.text('Paso 4 de 4'), findsNothing);
-
-        hasDelivery = true;
-        await tester.tap(find.text('Anterior'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Siguiente'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('BCG'));
-        await tester.pumpAndSettle();
+        expect(find.text('Única'), findsOneWidget);
+        expect(remoteChecks, 0);
         await tester.tap(find.text('Única'));
         await tester.pumpAndSettle();
-        await tester.enterText(
-          find.widgetWithText(TextFormField, 'Número de Lote *'),
-          'LOT-999',
-        );
+        await _selectLot(tester, 'LOT-999');
         await tester.tap(find.text('Confirmar esta dosis'));
         await tester.pumpAndSettle(const Duration(milliseconds: 350));
 
@@ -387,6 +376,7 @@ void main() {
         expect(finishedCalled, isTrue);
         expect(submittingEvents, contains(true));
         expect(submittingEvents.last, isFalse);
+        expect(remoteChecks, 0);
       },
     );
 
@@ -537,10 +527,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // Ingresar Lote
-        await tester.enterText(
-          find.widgetWithText(TextFormField, 'Número de Lote *'),
-          'LOT-12345',
-        );
+        await _selectLot(tester, 'LOT-12345');
         await tester.pumpAndSettle();
 
         // Confirmar la dosis
@@ -564,6 +551,30 @@ void main() {
       },
     );
   });
+}
+
+class _FakeLots implements ClinicalLotRepository {
+  @override
+  Future<List<ClinicalLot>> forVaccine(String vaccineId) async => [
+    for (final number in ['LOT-999', 'LOT-12345'])
+      ClinicalLot(
+        id: number,
+        vaccineId: vaccineId,
+        lotNumber: number,
+        manufacturer: 'Fabricante',
+        expiresOn: '2040-01-01',
+      ),
+  ];
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+Future<void> _selectLot(WidgetTester tester, String number) async {
+  await tester.tap(find.byType(DropdownMenu<String>));
+  await tester.pumpAndSettle();
+  await tester.tap(find.textContaining(number).last);
+  await tester.pumpAndSettle();
 }
 
 class _FakePatientsRepository implements PatientsRepository {

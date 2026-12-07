@@ -14,6 +14,30 @@ class CommandPayloads {
     'lastName': input.lastName,
     'birthDate': input.birthDate,
     'sex': input.sex,
+    'secondName': ?input.secondName,
+    'secondLastName': ?input.secondLastName,
+    'birthCountryId': ?input.birthCountryId,
+    'birthPlace': ?input.birthPlace,
+    'migrationStatus': ?input.migrationStatus,
+    'gestationalAgeAtBirth': ?input.gestationalAgeAtBirth,
+    'vaccinationCardType': ?input.vaccinationCardType,
+    'authorizeCalls': ?input.authorizeCalls,
+    'authorizeEmail': ?input.authorizeEmail,
+    if (input.specialConditions case final conditions?) 'specialConditions': {
+      'displaced': ?conditions.displaced, 'disabled': ?conditions.disabled,
+      'deceased': ?conditions.deceased,
+      'armedConflictVictim': ?conditions.armedConflictVictim,
+      'currentlyStudying': ?conditions.currentlyStudying,
+    },
+    if (input.userCondition case final condition?) 'userCondition': {
+      'userCondition': ?condition.userCondition,
+      'lastMenstrualDate': ?condition.lastMenstrualDate,
+      'gestationWeeks': ?condition.gestationWeeks,
+      'probableDeliveryDate': ?condition.probableDeliveryDate,
+      'previousPregnancies': ?condition.previousPregnancies,
+      'hasGivenBirth': ?condition.hasGivenBirth,
+      'birthPlaceDelivery': ?condition.birthPlaceDelivery,
+    },
     if (input.demographics != null && !input.demographics!.isEmpty)
       'demographics': _demographics(input.demographics!),
     if (input.affiliation != null && !input.affiliation!.isEmpty)
@@ -53,10 +77,22 @@ class CommandPayloads {
     String? selectedSyringeId,
     String? selectedDropperId,
     String? selectedObservationId,
+    String? lotId,
+    Map<String, dynamic>? provisionalLot,
+    String? syringeLot,
+    String? diluent,
+    int? vialCount,
+    String? customObservation,
   }) => {
     'attentionId': attentionId,
     'vaccineId': vaccineId,
     'doseOptionId': doseOptionId,
+    'lotId': ?lotId,
+    'provisionalLot': ?provisionalLot,
+    'syringeLot': ?syringeLot,
+    'diluent': ?diluent,
+    'vialCount': ?vialCount,
+    'customObservation': ?customObservation,
     if (_filled(vaccineName)) 'vaccineName': vaccineName,
     if (_filled(doseLabel)) 'doseLabel': doseLabel,
     if (_filled(pneumococcalTypeOptionId))
@@ -74,6 +110,7 @@ class CommandPayloads {
   static const Map<String, dynamic> completeAttention = {};
 
   static Map<String, dynamic> _demographics(NewPatientDemographic value) => {
+    'sexualOrientation': ?value.sexualOrientation,
     if (_filled(value.gender)) 'gender': value.gender,
     if (_filled(value.ethnicity)) 'ethnicity': value.ethnicity,
     if (_filled(value.educationLevel)) 'educationLevel': value.educationLevel,
@@ -93,6 +130,7 @@ class CommandPayloads {
       {
         'type': contact.type,
         'value': contact.value,
+        'phoneKind': ?contact.phoneKind,
         'primary': contact.primary,
       },
   ];
@@ -122,6 +160,13 @@ class CommandPayloads {
       {
         'relationship': guardian.relationship,
         'fullName': guardian.fullName,
+        'secondName': ?guardian.secondName,
+        'secondLastName': ?guardian.secondLastName,
+        'landline': ?guardian.landline,
+        'cellphone': ?guardian.cellphone,
+        'email': ?guardian.email,
+        'ethnicity': ?guardian.ethnicity,
+        'displaced': ?guardian.displaced,
         if (_filled(guardian.documentType))
           'documentType': guardian.documentType,
         if (_filled(guardian.documentNumber))
@@ -140,6 +185,12 @@ class CommandPayloads {
     for (final history in histories)
       {
         'condition': history.condition,
+        'hasContraindication': ?history.hasContraindication,
+        'contraindicationDetails': ?history.contraindicationDetails,
+        'hasPreviousReaction': ?history.hasPreviousReaction,
+        'reactionDetails': ?history.reactionDetails,
+        'historyType': ?history.historyType,
+        'specialObservations': ?history.specialObservations,
         if (_filled(history.diagnosedAt)) 'diagnosedAt': history.diagnosedAt,
         if (_filled(history.notes)) 'notes': history.notes,
       },

@@ -5822,6 +5822,18 @@ class $AttentionsLocalTable extends AttentionsLocal
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
   $AttentionsLocalTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _detailsMeta = const VerificationMeta(
+    'details',
+  );
+  @override
+  late final GeneratedColumn<String> details = GeneratedColumn<String>(
+    'details',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('{}'),
+  );
   static const VerificationMeta _idMeta = const VerificationMeta('id');
   @override
   late final GeneratedColumn<String> id = GeneratedColumn<String>(
@@ -5985,6 +5997,7 @@ class $AttentionsLocalTable extends AttentionsLocal
   );
   @override
   List<GeneratedColumn> get $columns => [
+    details,
     id,
     institutionId,
     patientId,
@@ -6013,6 +6026,12 @@ class $AttentionsLocalTable extends AttentionsLocal
   }) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
+    if (data.containsKey('details')) {
+      context.handle(
+        _detailsMeta,
+        details.isAcceptableOrUnknown(data['details']!, _detailsMeta),
+      );
+    }
     if (data.containsKey('id')) {
       context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
     } else if (isInserting) {
@@ -6141,6 +6160,10 @@ class $AttentionsLocalTable extends AttentionsLocal
   AttentionsLocalData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return AttentionsLocalData(
+      details: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}details'],
+      )!,
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}id'],
@@ -6212,6 +6235,7 @@ class $AttentionsLocalTable extends AttentionsLocal
 
 class AttentionsLocalData extends DataClass
     implements Insertable<AttentionsLocalData> {
+  final String details;
   final String id;
   final String institutionId;
   final String patientId;
@@ -6228,6 +6252,7 @@ class AttentionsLocalData extends DataClass
   final String syncState;
   final int updatedAt;
   const AttentionsLocalData({
+    required this.details,
     required this.id,
     required this.institutionId,
     required this.patientId,
@@ -6247,6 +6272,7 @@ class AttentionsLocalData extends DataClass
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    map['details'] = Variable<String>(details);
     map['id'] = Variable<String>(id);
     map['institution_id'] = Variable<String>(institutionId);
     map['patient_id'] = Variable<String>(patientId);
@@ -6283,6 +6309,7 @@ class AttentionsLocalData extends DataClass
 
   AttentionsLocalCompanion toCompanion(bool nullToAbsent) {
     return AttentionsLocalCompanion(
+      details: Value(details),
       id: Value(id),
       institutionId: Value(institutionId),
       patientId: Value(patientId),
@@ -6323,6 +6350,7 @@ class AttentionsLocalData extends DataClass
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return AttentionsLocalData(
+      details: serializer.fromJson<String>(json['details']),
       id: serializer.fromJson<String>(json['id']),
       institutionId: serializer.fromJson<String>(json['institutionId']),
       patientId: serializer.fromJson<String>(json['patientId']),
@@ -6344,6 +6372,7 @@ class AttentionsLocalData extends DataClass
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
+      'details': serializer.toJson<String>(details),
       'id': serializer.toJson<String>(id),
       'institutionId': serializer.toJson<String>(institutionId),
       'patientId': serializer.toJson<String>(patientId),
@@ -6363,6 +6392,7 @@ class AttentionsLocalData extends DataClass
   }
 
   AttentionsLocalData copyWith({
+    String? details,
     String? id,
     String? institutionId,
     String? patientId,
@@ -6379,6 +6409,7 @@ class AttentionsLocalData extends DataClass
     String? syncState,
     int? updatedAt,
   }) => AttentionsLocalData(
+    details: details ?? this.details,
     id: id ?? this.id,
     institutionId: institutionId ?? this.institutionId,
     patientId: patientId ?? this.patientId,
@@ -6399,6 +6430,7 @@ class AttentionsLocalData extends DataClass
   );
   AttentionsLocalData copyWithCompanion(AttentionsLocalCompanion data) {
     return AttentionsLocalData(
+      details: data.details.present ? data.details.value : this.details,
       id: data.id.present ? data.id.value : this.id,
       institutionId: data.institutionId.present
           ? data.institutionId.value
@@ -6432,6 +6464,7 @@ class AttentionsLocalData extends DataClass
   @override
   String toString() {
     return (StringBuffer('AttentionsLocalData(')
+          ..write('details: $details, ')
           ..write('id: $id, ')
           ..write('institutionId: $institutionId, ')
           ..write('patientId: $patientId, ')
@@ -6453,6 +6486,7 @@ class AttentionsLocalData extends DataClass
 
   @override
   int get hashCode => Object.hash(
+    details,
     id,
     institutionId,
     patientId,
@@ -6473,6 +6507,7 @@ class AttentionsLocalData extends DataClass
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is AttentionsLocalData &&
+          other.details == this.details &&
           other.id == this.id &&
           other.institutionId == this.institutionId &&
           other.patientId == this.patientId &&
@@ -6491,6 +6526,7 @@ class AttentionsLocalData extends DataClass
 }
 
 class AttentionsLocalCompanion extends UpdateCompanion<AttentionsLocalData> {
+  final Value<String> details;
   final Value<String> id;
   final Value<String> institutionId;
   final Value<String> patientId;
@@ -6508,6 +6544,7 @@ class AttentionsLocalCompanion extends UpdateCompanion<AttentionsLocalData> {
   final Value<int> updatedAt;
   final Value<int> rowid;
   const AttentionsLocalCompanion({
+    this.details = const Value.absent(),
     this.id = const Value.absent(),
     this.institutionId = const Value.absent(),
     this.patientId = const Value.absent(),
@@ -6526,6 +6563,7 @@ class AttentionsLocalCompanion extends UpdateCompanion<AttentionsLocalData> {
     this.rowid = const Value.absent(),
   });
   AttentionsLocalCompanion.insert({
+    this.details = const Value.absent(),
     required String id,
     required String institutionId,
     required String patientId,
@@ -6550,6 +6588,7 @@ class AttentionsLocalCompanion extends UpdateCompanion<AttentionsLocalData> {
        syncState = Value(syncState),
        updatedAt = Value(updatedAt);
   static Insertable<AttentionsLocalData> custom({
+    Expression<String>? details,
     Expression<String>? id,
     Expression<String>? institutionId,
     Expression<String>? patientId,
@@ -6568,6 +6607,7 @@ class AttentionsLocalCompanion extends UpdateCompanion<AttentionsLocalData> {
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
+      if (details != null) 'details': details,
       if (id != null) 'id': id,
       if (institutionId != null) 'institution_id': institutionId,
       if (patientId != null) 'patient_id': patientId,
@@ -6588,6 +6628,7 @@ class AttentionsLocalCompanion extends UpdateCompanion<AttentionsLocalData> {
   }
 
   AttentionsLocalCompanion copyWith({
+    Value<String>? details,
     Value<String>? id,
     Value<String>? institutionId,
     Value<String>? patientId,
@@ -6606,6 +6647,7 @@ class AttentionsLocalCompanion extends UpdateCompanion<AttentionsLocalData> {
     Value<int>? rowid,
   }) {
     return AttentionsLocalCompanion(
+      details: details ?? this.details,
       id: id ?? this.id,
       institutionId: institutionId ?? this.institutionId,
       patientId: patientId ?? this.patientId,
@@ -6628,6 +6670,9 @@ class AttentionsLocalCompanion extends UpdateCompanion<AttentionsLocalData> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    if (details.present) {
+      map['details'] = Variable<String>(details.value);
+    }
     if (id.present) {
       map['id'] = Variable<String>(id.value);
     }
@@ -6682,6 +6727,7 @@ class AttentionsLocalCompanion extends UpdateCompanion<AttentionsLocalData> {
   @override
   String toString() {
     return (StringBuffer('AttentionsLocalCompanion(')
+          ..write('details: $details, ')
           ..write('id: $id, ')
           ..write('institutionId: $institutionId, ')
           ..write('patientId: $patientId, ')
@@ -6709,6 +6755,18 @@ class $AppliedDosesLocalTable extends AppliedDosesLocal
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
   $AppliedDosesLocalTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _detailsMeta = const VerificationMeta(
+    'details',
+  );
+  @override
+  late final GeneratedColumn<String> details = GeneratedColumn<String>(
+    'details',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('{}'),
+  );
   static const VerificationMeta _idMeta = const VerificationMeta('id');
   @override
   late final GeneratedColumn<String> id = GeneratedColumn<String>(
@@ -6838,6 +6896,7 @@ class $AppliedDosesLocalTable extends AppliedDosesLocal
   );
   @override
   List<GeneratedColumn> get $columns => [
+    details,
     id,
     attentionId,
     vaccineId,
@@ -6863,6 +6922,12 @@ class $AppliedDosesLocalTable extends AppliedDosesLocal
   }) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
+    if (data.containsKey('details')) {
+      context.handle(
+        _detailsMeta,
+        details.isAcceptableOrUnknown(data['details']!, _detailsMeta),
+      );
+    }
     if (data.containsKey('id')) {
       context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
     } else if (isInserting) {
@@ -6970,6 +7035,10 @@ class $AppliedDosesLocalTable extends AppliedDosesLocal
   AppliedDosesLocalData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return AppliedDosesLocalData(
+      details: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}details'],
+      )!,
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}id'],
@@ -7029,6 +7098,7 @@ class $AppliedDosesLocalTable extends AppliedDosesLocal
 
 class AppliedDosesLocalData extends DataClass
     implements Insertable<AppliedDosesLocalData> {
+  final String details;
   final String id;
   final String attentionId;
   final String? vaccineId;
@@ -7044,6 +7114,7 @@ class AppliedDosesLocalData extends DataClass
   final String syncState;
   final int updatedAt;
   const AppliedDosesLocalData({
+    required this.details,
     required this.id,
     required this.attentionId,
     this.vaccineId,
@@ -7060,6 +7131,7 @@ class AppliedDosesLocalData extends DataClass
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    map['details'] = Variable<String>(details);
     map['id'] = Variable<String>(id);
     map['attention_id'] = Variable<String>(attentionId);
     if (!nullToAbsent || vaccineId != null) {
@@ -7087,6 +7159,7 @@ class AppliedDosesLocalData extends DataClass
 
   AppliedDosesLocalCompanion toCompanion(bool nullToAbsent) {
     return AppliedDosesLocalCompanion(
+      details: Value(details),
       id: Value(id),
       attentionId: Value(attentionId),
       vaccineId: vaccineId == null && nullToAbsent
@@ -7116,6 +7189,7 @@ class AppliedDosesLocalData extends DataClass
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return AppliedDosesLocalData(
+      details: serializer.fromJson<String>(json['details']),
       id: serializer.fromJson<String>(json['id']),
       attentionId: serializer.fromJson<String>(json['attentionId']),
       vaccineId: serializer.fromJson<String?>(json['vaccineId']),
@@ -7138,6 +7212,7 @@ class AppliedDosesLocalData extends DataClass
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
+      'details': serializer.toJson<String>(details),
       'id': serializer.toJson<String>(id),
       'attentionId': serializer.toJson<String>(attentionId),
       'vaccineId': serializer.toJson<String?>(vaccineId),
@@ -7154,6 +7229,7 @@ class AppliedDosesLocalData extends DataClass
   }
 
   AppliedDosesLocalData copyWith({
+    String? details,
     String? id,
     String? attentionId,
     Value<String?> vaccineId = const Value.absent(),
@@ -7167,6 +7243,7 @@ class AppliedDosesLocalData extends DataClass
     String? syncState,
     int? updatedAt,
   }) => AppliedDosesLocalData(
+    details: details ?? this.details,
     id: id ?? this.id,
     attentionId: attentionId ?? this.attentionId,
     vaccineId: vaccineId.present ? vaccineId.value : this.vaccineId,
@@ -7188,6 +7265,7 @@ class AppliedDosesLocalData extends DataClass
   );
   AppliedDosesLocalData copyWithCompanion(AppliedDosesLocalCompanion data) {
     return AppliedDosesLocalData(
+      details: data.details.present ? data.details.value : this.details,
       id: data.id.present ? data.id.value : this.id,
       attentionId: data.attentionId.present
           ? data.attentionId.value
@@ -7216,6 +7294,7 @@ class AppliedDosesLocalData extends DataClass
   @override
   String toString() {
     return (StringBuffer('AppliedDosesLocalData(')
+          ..write('details: $details, ')
           ..write('id: $id, ')
           ..write('attentionId: $attentionId, ')
           ..write('vaccineId: $vaccineId, ')
@@ -7234,6 +7313,7 @@ class AppliedDosesLocalData extends DataClass
 
   @override
   int get hashCode => Object.hash(
+    details,
     id,
     attentionId,
     vaccineId,
@@ -7251,6 +7331,7 @@ class AppliedDosesLocalData extends DataClass
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is AppliedDosesLocalData &&
+          other.details == this.details &&
           other.id == this.id &&
           other.attentionId == this.attentionId &&
           other.vaccineId == this.vaccineId &&
@@ -7267,6 +7348,7 @@ class AppliedDosesLocalData extends DataClass
 
 class AppliedDosesLocalCompanion
     extends UpdateCompanion<AppliedDosesLocalData> {
+  final Value<String> details;
   final Value<String> id;
   final Value<String> attentionId;
   final Value<String?> vaccineId;
@@ -7281,6 +7363,7 @@ class AppliedDosesLocalCompanion
   final Value<int> updatedAt;
   final Value<int> rowid;
   const AppliedDosesLocalCompanion({
+    this.details = const Value.absent(),
     this.id = const Value.absent(),
     this.attentionId = const Value.absent(),
     this.vaccineId = const Value.absent(),
@@ -7296,6 +7379,7 @@ class AppliedDosesLocalCompanion
     this.rowid = const Value.absent(),
   });
   AppliedDosesLocalCompanion.insert({
+    this.details = const Value.absent(),
     required String id,
     required String attentionId,
     this.vaccineId = const Value.absent(),
@@ -7317,6 +7401,7 @@ class AppliedDosesLocalCompanion
        syncState = Value(syncState),
        updatedAt = Value(updatedAt);
   static Insertable<AppliedDosesLocalData> custom({
+    Expression<String>? details,
     Expression<String>? id,
     Expression<String>? attentionId,
     Expression<String>? vaccineId,
@@ -7332,6 +7417,7 @@ class AppliedDosesLocalCompanion
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
+      if (details != null) 'details': details,
       if (id != null) 'id': id,
       if (attentionId != null) 'attention_id': attentionId,
       if (vaccineId != null) 'vaccine_id': vaccineId,
@@ -7350,6 +7436,7 @@ class AppliedDosesLocalCompanion
   }
 
   AppliedDosesLocalCompanion copyWith({
+    Value<String>? details,
     Value<String>? id,
     Value<String>? attentionId,
     Value<String?>? vaccineId,
@@ -7365,6 +7452,7 @@ class AppliedDosesLocalCompanion
     Value<int>? rowid,
   }) {
     return AppliedDosesLocalCompanion(
+      details: details ?? this.details,
       id: id ?? this.id,
       attentionId: attentionId ?? this.attentionId,
       vaccineId: vaccineId ?? this.vaccineId,
@@ -7384,6 +7472,9 @@ class AppliedDosesLocalCompanion
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    if (details.present) {
+      map['details'] = Variable<String>(details.value);
+    }
     if (id.present) {
       map['id'] = Variable<String>(id.value);
     }
@@ -7431,6 +7522,7 @@ class AppliedDosesLocalCompanion
   @override
   String toString() {
     return (StringBuffer('AppliedDosesLocalCompanion(')
+          ..write('details: $details, ')
           ..write('id: $id, ')
           ..write('attentionId: $attentionId, ')
           ..write('vaccineId: $vaccineId, ')
@@ -11371,6 +11463,7 @@ typedef $$PatientGuardiansLocalTableProcessedTableManager =
     >;
 typedef $$AttentionsLocalTableCreateCompanionBuilder =
     AttentionsLocalCompanion Function({
+      Value<String> details,
       required String id,
       required String institutionId,
       required String patientId,
@@ -11390,6 +11483,7 @@ typedef $$AttentionsLocalTableCreateCompanionBuilder =
     });
 typedef $$AttentionsLocalTableUpdateCompanionBuilder =
     AttentionsLocalCompanion Function({
+      Value<String> details,
       Value<String> id,
       Value<String> institutionId,
       Value<String> patientId,
@@ -11417,6 +11511,11 @@ class $$AttentionsLocalTableFilterComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnFilters<String> get details => $composableBuilder(
+    column: $table.details,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<String> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnFilters(column),
@@ -11502,6 +11601,11 @@ class $$AttentionsLocalTableOrderingComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnOrderings<String> get details => $composableBuilder(
+    column: $table.details,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnOrderings(column),
@@ -11587,6 +11691,9 @@ class $$AttentionsLocalTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  GeneratedColumn<String> get details =>
+      $composableBuilder(column: $table.details, builder: (column) => column);
+
   GeneratedColumn<String> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
 
@@ -11682,6 +11789,7 @@ class $$AttentionsLocalTableTableManager
               $$AttentionsLocalTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
+                Value<String> details = const Value.absent(),
                 Value<String> id = const Value.absent(),
                 Value<String> institutionId = const Value.absent(),
                 Value<String> patientId = const Value.absent(),
@@ -11699,6 +11807,7 @@ class $$AttentionsLocalTableTableManager
                 Value<int> updatedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => AttentionsLocalCompanion(
+                details: details,
                 id: id,
                 institutionId: institutionId,
                 patientId: patientId,
@@ -11718,6 +11827,7 @@ class $$AttentionsLocalTableTableManager
               ),
           createCompanionCallback:
               ({
+                Value<String> details = const Value.absent(),
                 required String id,
                 required String institutionId,
                 required String patientId,
@@ -11735,6 +11845,7 @@ class $$AttentionsLocalTableTableManager
                 required int updatedAt,
                 Value<int> rowid = const Value.absent(),
               }) => AttentionsLocalCompanion.insert(
+                details: details,
                 id: id,
                 institutionId: institutionId,
                 patientId: patientId,
@@ -11783,6 +11894,7 @@ typedef $$AttentionsLocalTableProcessedTableManager =
     >;
 typedef $$AppliedDosesLocalTableCreateCompanionBuilder =
     AppliedDosesLocalCompanion Function({
+      Value<String> details,
       required String id,
       required String attentionId,
       Value<String?> vaccineId,
@@ -11799,6 +11911,7 @@ typedef $$AppliedDosesLocalTableCreateCompanionBuilder =
     });
 typedef $$AppliedDosesLocalTableUpdateCompanionBuilder =
     AppliedDosesLocalCompanion Function({
+      Value<String> details,
       Value<String> id,
       Value<String> attentionId,
       Value<String?> vaccineId,
@@ -11823,6 +11936,11 @@ class $$AppliedDosesLocalTableFilterComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnFilters<String> get details => $composableBuilder(
+    column: $table.details,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<String> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnFilters(column),
@@ -11893,6 +12011,11 @@ class $$AppliedDosesLocalTableOrderingComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnOrderings<String> get details => $composableBuilder(
+    column: $table.details,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnOrderings(column),
@@ -11963,6 +12086,9 @@ class $$AppliedDosesLocalTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  GeneratedColumn<String> get details =>
+      $composableBuilder(column: $table.details, builder: (column) => column);
+
   GeneratedColumn<String> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
 
@@ -12050,6 +12176,7 @@ class $$AppliedDosesLocalTableTableManager
               ),
           updateCompanionCallback:
               ({
+                Value<String> details = const Value.absent(),
                 Value<String> id = const Value.absent(),
                 Value<String> attentionId = const Value.absent(),
                 Value<String?> vaccineId = const Value.absent(),
@@ -12064,6 +12191,7 @@ class $$AppliedDosesLocalTableTableManager
                 Value<int> updatedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => AppliedDosesLocalCompanion(
+                details: details,
                 id: id,
                 attentionId: attentionId,
                 vaccineId: vaccineId,
@@ -12080,6 +12208,7 @@ class $$AppliedDosesLocalTableTableManager
               ),
           createCompanionCallback:
               ({
+                Value<String> details = const Value.absent(),
                 required String id,
                 required String attentionId,
                 Value<String?> vaccineId = const Value.absent(),
@@ -12094,6 +12223,7 @@ class $$AppliedDosesLocalTableTableManager
                 required int updatedAt,
                 Value<int> rowid = const Value.absent(),
               }) => AppliedDosesLocalCompanion.insert(
+                details: details,
                 id: id,
                 attentionId: attentionId,
                 vaccineId: vaccineId,

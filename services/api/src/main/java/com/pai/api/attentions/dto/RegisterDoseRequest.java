@@ -6,6 +6,9 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.UUID;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import java.time.LocalDate;
 
 /**
  * Registro de una dosis aplicada (append-only). El backend toma el snapshot del
@@ -48,4 +51,20 @@ public record RegisterDoseRequest(
     Integer vialCount,
 
     @Size(max = 500, message = "La observacion no puede superar 500 caracteres.")
-    String customObservation) {}
+    String customObservation,
+    @Valid ProvisionalLot provisionalLot) {
+  public record ProvisionalLot(
+      @NotNull UUID id,
+      @NotBlank @Size(max = 60) String lotNumber,
+      @NotBlank @Size(max = 200) String manufacturer,
+      @NotNull LocalDate expiresOn) {}
+
+  public RegisterDoseRequest(UUID vaccineId, UUID doseOptionId, UUID pneumococcalTypeOptionId,
+      Instant applicationDate, UUID lotId, String lotNumber, UUID selectedLaboratoryId,
+      UUID selectedSyringeId, UUID selectedDropperId, UUID selectedObservationId,
+      String syringeLot, String diluent, Integer vialCount, String customObservation) {
+    this(vaccineId, doseOptionId, pneumococcalTypeOptionId, applicationDate, lotId, lotNumber,
+        selectedLaboratoryId, selectedSyringeId, selectedDropperId, selectedObservationId,
+        syringeLot, diluent, vialCount, customObservation, null);
+  }
+}

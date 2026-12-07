@@ -74,6 +74,8 @@ class InventoryServiceTest {
     db.execute("CREATE TABLE app.inventory_lots (id UUID PRIMARY KEY, institution_id UUID, vaccine_id UUID, "
         + "manufacturer VARCHAR, lot_number VARCHAR, expires_on DATE, doses_per_vial INT, "
         + "available_vials INT DEFAULT 0 CHECK (available_vials >= 0), created_by UUID)");
+    db.execute("CREATE TABLE app.clinical_provisional_lots (id UUID PRIMARY KEY, institution_id UUID, "
+        + "vaccine_id UUID, lot_number VARCHAR, manufacturer VARCHAR, expires_on DATE, resolved_lot_id UUID)");
     db.execute("CREATE TABLE app.inventory_assignments (id UUID PRIMARY KEY, institution_id UUID, lot_id UUID, "
         + "vaccinator_id UUID, vial_count INT, received_vials INT DEFAULT 0 NOT NULL, resolved_vials INT DEFAULT 0 NOT NULL, status VARCHAR, dispatched_by UUID, "
         + "dispatched_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP, received_at TIMESTAMP WITH TIME ZONE, campaign_id UUID)");
@@ -124,6 +126,23 @@ class InventoryServiceTest {
     reservations = new InstallationReservationService(db, guard, new DataScope());
     tx.executeWithoutResult(s -> service.createLot(actor, institution, lot, vaccine,
         "Fabricante", "Lote-1", LocalDate.of(2028, 1, 1), 10));
+  }
+
+  @Test
+  void newInventoryLotReconcilesMatchingProvisionalWithoutStockMovement() {
+    UUID declaration = UUID.randomUUID();
+    UUID newLot = UUID.randomUUID();
+    LocalDate expiry = LocalDate.of(2030, 1, 1);
+    db.update("INSERT INTO app.clinical_provisional_lots VALUES (?, ?, ?, ?, ?, ?, NULL)",
+        declaration, institution, vaccine, " L-NEW ", " fabricante ", expiry);
+    tx.executeWithoutResult(s -> service.createLot(actor, institution, newLot, vaccine,
+        "Fabricante", "l-new", expiry, 10));
+    assertThat(db.queryForObject("SELECT resolved_lot_id FROM app.clinical_provisional_lots WHERE id = ?",
+        UUID.class, declaration)).isEqualTo(newLot);
+    assertThat(db.queryForObject("SELECT available_vials FROM app.inventory_lots WHERE id = ?",
+        Integer.class, newLot)).isZero();
+    assertThat(db.queryForObject("SELECT count(*) FROM app.inventory_movements WHERE lot_id = ?",
+        Integer.class, newLot)).isZero();
   }
 
   @Test

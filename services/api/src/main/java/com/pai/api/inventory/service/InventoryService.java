@@ -280,6 +280,17 @@ public class InventoryService {
     db.update("INSERT INTO app.inventory_lots (id, institution_id, vaccine_id, manufacturer, "
         + "lot_number, expires_on, doses_per_vial, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         id, institutionId, vaccineId, maker, number, expiresOn, dosesPerVial, actor);
+    // No modificar existencias ni reasignar coincidencias ambiguas.
+    db.update("UPDATE app.clinical_provisional_lots p SET resolved_lot_id = ? "
+        + "WHERE p.institution_id = ? AND p.vaccine_id = ? AND p.resolved_lot_id IS NULL "
+        + "AND lower(trim(p.lot_number)) = lower(trim(?)) "
+        + "AND lower(trim(p.manufacturer)) = lower(trim(?)) AND p.expires_on = ? "
+        + "AND (SELECT count(*) FROM app.inventory_lots l "
+        + "WHERE l.institution_id = p.institution_id AND l.vaccine_id = p.vaccine_id "
+        + "AND lower(trim(l.lot_number)) = lower(trim(p.lot_number)) "
+        + "AND lower(trim(l.manufacturer)) = lower(trim(p.manufacturer)) "
+        + "AND l.expires_on = p.expires_on) = 1",
+        id, institutionId, vaccineId, number, maker, expiresOn);
     return false;
   }
 

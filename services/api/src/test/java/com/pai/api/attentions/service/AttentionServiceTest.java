@@ -82,7 +82,8 @@ class AttentionServiceTest {
         dataScope,
         coordinator,
         mapper,
-        new DoseCommandPayloadFactory(new ObjectMapper()));
+        new DoseCommandPayloadFactory(new ObjectMapper()),
+        mock(ClinicalLotPolicy.class));
   }
 
   private InstitutionEntity institution() {

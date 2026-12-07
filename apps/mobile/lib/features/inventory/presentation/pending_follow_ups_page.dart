@@ -24,6 +24,8 @@ class PendingFollowUpsPage extends StatefulWidget {
 class _PendingFollowUpsPageState extends State<PendingFollowUpsPage> {
   List<Map<String, dynamic>>? _items;
   String? _error;
+  List<Map<String, dynamic>>? _clinicalLots;
+  String? _clinicalError;
   bool _loading = false;
   int _request = 0;
 
@@ -41,6 +43,8 @@ class _PendingFollowUpsPageState extends State<PendingFollowUpsPage> {
         oldWidget.institutionId != widget.institutionId) {
       _request++;
       _items = null;
+      _clinicalLots = null;
+      _clinicalError = null;
       _error = null;
       _loading = false;
       if (widget.online && widget.canRead) _load();
@@ -53,9 +57,16 @@ class _PendingFollowUpsPageState extends State<PendingFollowUpsPage> {
     setState(() {
       _items = null;
       _error = null;
+      _clinicalLots = null;
+      _clinicalError = null;
       _loading = true;
     });
     final result = await widget.controller.loadPendingFollowUps(
+      widget.institutionId,
+    );
+    if (!mounted || request != _request) return;
+    final followUpError = widget.controller.error;
+    final clinicalLots = await widget.controller.loadPendingClinicalLots(
       widget.institutionId,
     );
     if (!mounted || request != _request) return;
@@ -63,7 +74,11 @@ class _PendingFollowUpsPageState extends State<PendingFollowUpsPage> {
       _loading = false;
       _items = result;
       _error = result == null
-          ? widget.controller.error ?? 'No se pudo consultar el seguimiento.'
+          ? followUpError ?? 'No se pudo consultar el seguimiento.'
+          : null;
+      _clinicalLots = clinicalLots;
+      _clinicalError = clinicalLots == null
+          ? widget.controller.error ?? 'No se pudieron consultar los lotes.'
           : null;
     });
   }
@@ -130,6 +145,48 @@ class _PendingFollowUpsPageState extends State<PendingFollowUpsPage> {
                         _section(context, 'Tipo no reconocido', unknown),
                       ],
                     ],
+                  ],
+                  if (!_loading) ...[
+                    const SizedBox(height: 32),
+                    Text(
+                      'Lotes clínicos provisionales',
+                      style: theme.textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Declaraciones sincronizadas pendientes de conciliación. '
+                      'No representan existencias ni movimientos de inventario. '
+                      'Los registros aún sin sincronizar no aparecen aquí.',
+                    ),
+                    const SizedBox(height: 12),
+                    if (_clinicalError != null) ...[
+                      Text(_clinicalError!),
+                      TextButton(
+                        onPressed: _load,
+                        child: const Text('Reintentar'),
+                      ),
+                    ] else if (_clinicalLots?.isEmpty == true)
+                      const Text(
+                        'No hay declaraciones pendientes en el servidor.',
+                      )
+                    else if (_clinicalLots != null)
+                      for (final lot in _clinicalLots!) ...[
+                        const Divider(height: 24),
+                        Text(
+                          '${lot['vaccineName'] ?? 'Vacuna no indicada'} · '
+                          'Lote ${lot['lotNumber'] ?? 'no indicado'}',
+                          style: theme.textTheme.titleSmall,
+                        ),
+                        Text(
+                          'Fabricante: ${lot['manufacturer'] ?? 'no indicado'}',
+                        ),
+                        Text(
+                          'Vencimiento: ${lot['expiresOn'] ?? 'no indicado'}',
+                        ),
+                        Text(
+                          'Declarado: ${lot['declaredAt'] ?? 'fecha no disponible'}',
+                        ),
+                      ],
                   ],
                 ],
               ),

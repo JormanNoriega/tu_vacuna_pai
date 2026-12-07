@@ -1,9 +1,10 @@
 import '../../../core/auth/offline_access.dart';
+import '../../../core/auth/offline_policy.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/presentation/async_controller.dart';
 import '../../../core/synchronization/clinical_offline_repository.dart';
 import '../../../core/utils/uuid.dart';
-import '../../auth/domain/entities/session_restore_result.dart';
+import '../../inventory/data/clinical_lot_repository.dart';
 import '../../catalogs/domain/entities/catalog_entities.dart';
 import '../../catalogs/domain/entities/effective_catalog.dart';
 import '../../catalogs/domain/entities/geo.dart';
@@ -43,6 +44,7 @@ class AttentionController extends AsyncController {
     required this.cancelDose,
     this.listPatientAttentions,
     this.offlineRepository,
+    this.lotRepository,
   });
 
   final SearchPatient searchPatient;
@@ -64,10 +66,54 @@ class AttentionController extends AsyncController {
   /// Repositorio local-first de la cadena clinica. Null en tests/demos, donde
   /// el flujo opera solo online.
   final ClinicalOfflineRepository? offlineRepository;
+  final ClinicalLotRepository? lotRepository;
+
+  Future<void> saveDraft(Map<String, dynamic> draft) async {
+    await offlineRepository?.saveDraft({
+      ...draft, 'patientId': _patient?.id, 'attentionId': _attention?.id,
+    });
+  }
+
+  Future<Map<String, dynamic>?> restoreDraft() async {
+    final repository = offlineRepository;
+    if (repository == null) return null;
+    final draft = await repository.loadDraft();
+    if (draft == null || draft.isEmpty) return null;
+    final attentionId = draft['attentionId'] as String?;
+    if (attentionId != null) {
+      _attention = await repository.attentionLocalWithDoses(attentionId);
+      if (_attention!.status == 'COMPLETED') {
+        _attention = null;
+        await repository.saveDraft({});
+        return null;
+      }
+    }
+    final patientId = draft['patientId'] as String?;
+    if (patientId != null) _patient = await repository.patientById(patientId);
+    notifyListeners();
+    return draft;
+  }
+
+  Future<List<ClinicalLot>> localLots(String vaccineId) async =>
+      await lotRepository?.forVaccine(vaccineId) ?? [];
+
+  Future<ClinicalLot> declareLot({
+    required String vaccineId, required String lotNumber,
+    required String manufacturer, required String expiresOn,
+    required OfflineAccess offline,
+  }) async {
+    _authorize(offline, OperationPermission.registerDose);
+    return lotRepository!.declare(vaccineId: vaccineId, lotNumber: lotNumber,
+      manufacturer: manufacturer, expiresOn: expiresOn);
+  }
 
   bool _isOffline(OfflineAccess offline) =>
-      offlineRepository != null &&
-      offline.status == SessionStatus.offlineAuthorized;
+      offlineRepository != null;
+
+  void _authorize(OfflineAccess access, OperationPermission operation) {
+    const OfflinePolicy().ensureWritable(
+      status: access.status, permissions: access.permissions, operation: operation);
+  }
 
   List<EffectiveVaccine> _effectiveVaccines = const [];
   List<Patient> _searchResults = const [];
@@ -207,7 +253,12 @@ class AttentionController extends AsyncController {
     if (listPatientAttentions == null) return;
     try {
       await execute((token) async {
-        final attentions = await listPatientAttentions!(token, patientId);
+        final repository = offlineRepository;
+        final attentions = repository == null
+            ? await listPatientAttentions!(token, patientId)
+            : await Future.wait(
+                (await repository.database.attentionsLocalByPatient(patientId))
+                    .map((row) => repository.attentionLocalWithDoses(row.id)));
         final doses = <AppliedDose>[];
         for (final att in attentions) {
           for (final d in att.doses) {
@@ -245,6 +296,7 @@ class AttentionController extends AsyncController {
   }) async {
     Patient? created;
     await execute((token) async {
+      _authorize(offline, OperationPermission.createPatient);
       if (_isOffline(offline)) {
         created = await offlineRepository!.createPatientLocal(input);
       } else {
@@ -305,6 +357,7 @@ class AttentionController extends AsyncController {
     if (_attention != null) return _attention;
 
     await execute((token) async {
+      _authorize(offline, OperationPermission.createAttention);
       if (_isOffline(offline)) {
         final repository = offlineRepository!;
         _attention = await repository.createAttentionLocal(
@@ -370,6 +423,9 @@ class AttentionController extends AsyncController {
     String? diluent,
     int? vialCount,
     String? customObservation,
+    String? doseId,
+    String? lotId,
+    Map<String, dynamic>? provisionalLot,
   }) async {
     final patient = _patient;
     if (patient == null) {
@@ -381,6 +437,7 @@ class AttentionController extends AsyncController {
       final repository = offlineRepository!;
       var success = false;
       await execute((token) async {
+        _authorize(offline, OperationPermission.registerDose);
         var attention = _attention;
         if (attention == null) {
           attention = await repository.createAttentionLocal(
@@ -405,7 +462,7 @@ class AttentionController extends AsyncController {
             ? doseLabel
             : doseOption?.displayName;
 
-        final dose = await repository.registerDoseLocal(
+        await repository.registerDoseLocal(
           attentionId: attention.id,
           vaccineId: vaccineId,
           doseOptionId: doseOptionId,
@@ -418,8 +475,15 @@ class AttentionController extends AsyncController {
           selectedSyringeId: selectedSyringeId,
           selectedDropperId: selectedDropperId,
           selectedObservationId: selectedObservationId,
+          id: doseId,
+          lotId: lotId,
+          provisionalLot: provisionalLot,
+          syringeLot: syringeLot,
+          diluent: diluent,
+          vialCount: vialCount,
+          customObservation: customObservation,
         );
-        _attention = _withDose(attention, dose);
+        _attention = await repository.attentionLocalWithDoses(attention.id);
         success = true;
       });
       return success;
@@ -525,7 +589,19 @@ class AttentionController extends AsyncController {
     if (attention == null) return null;
 
     if (_isOffline(offline)) {
-      return attention;
+      Attention? updated;
+      await execute((_) async {
+        _authorize(offline, OperationPermission.createAttention);
+        updated = await offlineRepository!.updateAttentionLocal(attention.id, {
+          'attentionDate': ?attentionDate,
+          'completeScheme': ?completeScheme,
+          'paiwebRegistered': ?paiwebRegistered,
+          'paiwebNotRegisteredReason': paiwebNotRegisteredReason,
+          'observations': observations,
+        });
+        _attention = updated;
+      });
+      return updated;
     }
 
     Attention? updated;
@@ -582,6 +658,7 @@ class AttentionController extends AsyncController {
     if (attention == null) return false;
     var success = false;
     await execute((token) async {
+      _authorize(offline, OperationPermission.completeAttention);
       if (_isOffline(offline)) {
         _attention = await offlineRepository!.completeAttentionLocal(
           attentionId: attention.id,

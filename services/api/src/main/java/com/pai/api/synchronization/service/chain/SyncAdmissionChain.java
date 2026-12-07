@@ -41,13 +41,13 @@ public class SyncAdmissionChain {
     SyncOperationFilter permissionFilter = new PermissionCheckFilter();
     SyncOperationFilter domainExecutionFilter = new DomainExecutionFilter(mergeRequests);
 
-    dependencyFilter
-        .setNext(idempotencyFilter)
-        .setNext(commandSupportedFilter)
+    commandSupportedFilter
         .setNext(permissionFilter)
+        .setNext(dependencyFilter)
+        .setNext(idempotencyFilter)
         .setNext(domainExecutionFilter);
 
-    return dependencyFilter;
+    return commandSupportedFilter;
   }
 
   /**

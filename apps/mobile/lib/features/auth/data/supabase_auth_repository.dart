@@ -241,15 +241,6 @@ class SupabaseAuthRepository implements AuthRepository {
   ) async {
     final lastOnlineValidation = DateTime.parse(me.lastOnlineValidation);
 
-    await _sessionManager.saveSession(
-      SessionData(
-        accessToken: sessionData.accessToken,
-        refreshToken: sessionData.refreshToken,
-        expiresAt: sessionData.expiresAt,
-        lastOnlineValidation: lastOnlineValidation,
-      ),
-    );
-
     final user = AuthUser(
       id: me.id,
       email: me.email,
@@ -266,6 +257,14 @@ class SupabaseAuthRepository implements AuthRepository {
     );
 
     await _localSessionStore.saveProfile(user);
+    await _sessionManager.saveSession(
+      SessionData(
+        accessToken: sessionData.accessToken,
+        refreshToken: sessionData.refreshToken,
+        expiresAt: sessionData.expiresAt,
+        lastOnlineValidation: lastOnlineValidation,
+      ),
+    );
     return user;
   }
 

@@ -9,6 +9,7 @@ import '../../attention_controller.dart';
 import '../../../domain/services/vaccine_eligibility_engine.dart';
 import 'form_helpers.dart';
 import 'staged_dose_data.dart';
+import '../clinical_lot_picker.dart';
 
 /// Paso 3: Selección de Vacunas y Registro de Dosis.
 /// Presenta tarjetas expandibles para cada vacuna del catálogo efectivo,
@@ -62,8 +63,9 @@ class _Step3VaccinesStepState extends State<Step3VaccinesStep>
   int _receiptGeneration = 0;
 
   void _loadReceiptStatuses({bool force = false}) {
-    final check = widget.hasReceivedLot;
-    if (!widget.isActive || check == null) return;
+    Future<bool> check(String id) async =>
+        (await widget.controller.localLots(id)).isNotEmpty;
+    if (!widget.isActive) return;
     final ids = widget.controller.effectiveVaccines
         .map((vaccine) => vaccine.vaccineId)
         .where((id) => force || !_receiptStatus.containsKey(id))
@@ -176,27 +178,7 @@ class _Step3VaccinesStepState extends State<Step3VaccinesStep>
   }
 
   Future<bool> _checkReceivedLot(EffectiveVaccine vaccine) async {
-    final check = widget.hasReceivedLot;
-    if (check == null) return true;
-    try {
-      final received = await check(vaccine.vaccineId);
-      if (mounted) setState(() => _receiptStatus[vaccine.vaccineId] = received);
-      if (!received && mounted) {
-        AppSnackbar.warning(
-          context,
-          '${vaccine.name}: sin stock asignado vigente.',
-        );
-      }
-      return received && mounted;
-    } catch (_) {
-      if (mounted) {
-        AppSnackbar.warning(
-          context,
-          'No se pudo verificar el inventario. Intenta de nuevo.',
-        );
-      }
-      return false;
-    }
+    return true; // La selección/alta del lote se resuelve en la base local.
   }
 
   Future<void> _onDoseChipTapped(
@@ -261,8 +243,14 @@ class _Step3VaccinesStepState extends State<Step3VaccinesStep>
     EffectiveVaccine vaccine,
   ) async {
     final lot = _lotController.text.trim();
-    if (lot.isEmpty) {
-      AppSnackbar.warning(context, 'El número de lote es obligatorio.');
+    if (lot.isEmpty || current.lot == null) {
+      AppSnackbar.warning(context, 'Selecciona un lote local o registra uno provisional.');
+      return;
+    }
+    final expiry = DateTime.parse(current.lot!.expiresOn);
+    final applied = current.applicationDate;
+    if (DateTime(applied.year, applied.month, applied.day).isAfter(expiry)) {
+      AppSnackbar.warning(context, 'El lote está vencido para la fecha de aplicación.');
       return;
     }
 
@@ -542,9 +530,8 @@ class _Step3VaccinesStepState extends State<Step3VaccinesStep>
     final checking = widget.hasReceivedLot != null;
     final known = _receiptStatus.containsKey(vaccine.vaccineId);
     final receipt = _receiptStatus[vaccine.vaccineId];
-    final canExpand = !checking || receipt == true;
     final isExpanded =
-        canExpand && _expandedVaccines.contains(vaccine.vaccineId);
+        _expandedVaccines.contains(vaccine.vaccineId);
     final hasStagedDoses = widget.stagedDoses.values.any(
       (d) => d.vaccineId == vaccine.vaccineId && d.isCompleted,
     );
@@ -552,22 +539,18 @@ class _Step3VaccinesStepState extends State<Step3VaccinesStep>
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       decoration: BoxDecoration(
-        color: checking && !canExpand
-            ? const Color(0xFFF8FAFC)
-            : AppColors.surface,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: hasStagedDoses
               ? AppColors.primary
-              : checking && !canExpand
-              ? const Color(0xFFE2E8F0)
               : AppColors.border,
           width: hasStagedDoses ? 1.5 : 1,
         ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(
-              alpha: checking && !canExpand ? 0.01 : 0.03,
+              alpha: 0.03,
             ),
             blurRadius: 4,
             offset: const Offset(0, 2),
@@ -578,14 +561,7 @@ class _Step3VaccinesStepState extends State<Step3VaccinesStep>
         children: [
           // Header Tappeable
           InkWell(
-            onTap: !canExpand
-                ? () {
-                    AppSnackbar.warning(
-                      context,
-                      '${vaccine.name}: sin existencias disponibles asignadas. Solicita una entrega al administrador.',
-                    );
-                  }
-                : () {
+            onTap: () {
                     setState(() {
                       if (isExpanded) {
                         _expandedVaccines.remove(vaccine.vaccineId);
@@ -604,9 +580,7 @@ class _Step3VaccinesStepState extends State<Step3VaccinesStep>
                     width: 44,
                     height: 44,
                     decoration: BoxDecoration(
-                      color: !canExpand
-                          ? const Color(0xFFE2E8F0)
-                          : AppColors.primary.withValues(alpha: 0.1),
+                      color: AppColors.primary.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Center(
@@ -617,9 +591,7 @@ class _Step3VaccinesStepState extends State<Step3VaccinesStep>
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 20,
-                          color: !canExpand
-                              ? const Color(0xFF64748B)
-                              : AppColors.primary,
+                          color: AppColors.primary,
                         ),
                       ),
                     ),
@@ -634,9 +606,7 @@ class _Step3VaccinesStepState extends State<Step3VaccinesStep>
                         Text(
                           vaccine.name,
                           style: TextStyle(
-                            color: !canExpand
-                                ? const Color(0xFF334155)
-                                : AppColors.ink,
+                            color: AppColors.ink,
                             fontSize: 15,
                             fontWeight: FontWeight.bold,
                           ),
@@ -661,7 +631,7 @@ class _Step3VaccinesStepState extends State<Step3VaccinesStep>
                                 ),
                                 const SizedBox(width: 5),
                                 const Text(
-                                  'No se pudo verificar el inventario',
+                                  'No se pudo leer el inventario local',
                                   style: TextStyle(
                                     color: AppColors.danger,
                                     fontSize: 12,
@@ -696,7 +666,7 @@ class _Step3VaccinesStepState extends State<Step3VaccinesStep>
                                 ),
                                 SizedBox(width: 6),
                                 Text(
-                                  'Consultando inventario…',
+                                  'Leyendo inventario local…',
                                   style: TextStyle(
                                     color: AppColors.slate,
                                     fontSize: 12,
@@ -716,7 +686,7 @@ class _Step3VaccinesStepState extends State<Step3VaccinesStep>
                                 ),
                                 SizedBox(width: 5),
                                 Text(
-                                  'Entrega recibida · Toca para ver dosis',
+                                  'Lotes locales · Toca para ver dosis',
                                   style: TextStyle(
                                     color: AppColors.slate,
                                     fontSize: 12,
@@ -750,7 +720,7 @@ class _Step3VaccinesStepState extends State<Step3VaccinesStep>
                                   ),
                                   SizedBox(width: 5),
                                   Text(
-                                    'Sin entrega disponible',
+                                    'Sin lotes locales',
                                     style: TextStyle(
                                       color: Color(0xFFB45309),
                                       fontSize: 11.5,
@@ -770,7 +740,7 @@ class _Step3VaccinesStepState extends State<Step3VaccinesStep>
                                 SizedBox(width: 4),
                                 Expanded(
                                   child: Text(
-                                    'Solicita existencias al administrador.',
+                                    'Puedes registrar un lote provisional.',
                                     style: TextStyle(
                                       color: AppColors.slate,
                                       fontSize: 11.5,
@@ -786,24 +756,6 @@ class _Step3VaccinesStepState extends State<Step3VaccinesStep>
                   ),
 
                   // Indicador Trailing: Ícono de inventario para agotado, flecha para activo
-                  if (!canExpand)
-                    Container(
-                      width: 34,
-                      height: 34,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFFFBEB),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: const Color(0xFFFDE68A)),
-                      ),
-                      child: const Center(
-                        child: Icon(
-                          Icons.inventory_2_outlined,
-                          color: Color(0xFFD97706),
-                          size: 18,
-                        ),
-                      ),
-                    )
-                  else
                     Icon(
                       isExpanded
                           ? Icons.keyboard_arrow_up_rounded
@@ -1094,14 +1046,17 @@ class _Step3VaccinesStepState extends State<Step3VaccinesStep>
             ],
 
             // Lote de la Vacuna
-            TextFormField(
-              controller: _lotController,
-              inputFormatters: lotFormatters(),
-              decoration: InputDecoration(
-                label: requiredFieldLabel('Número de Lote'),
-                hintText: 'Ej: AB12345',
-              ),
-              onChanged: (val) => currentDose.lotNumber = val.trim(),
+            ClinicalLotPicker(
+              key: ValueKey(currentDose.id),
+              controller: widget.controller,
+              offline: widget.offline,
+              vaccineId: vaccine.vaccineId,
+              selected: currentDose.lot,
+              onSelected: (lot) => setState(() {
+                currentDose.lot = lot;
+                currentDose.lotNumber = lot?.lotNumber ?? '';
+                _lotController.text = currentDose.lotNumber;
+              }),
             ),
             const SizedBox(height: 12),
 

@@ -26,6 +26,12 @@ class FakeInventoryController extends InventoryController {
   Map<String, dynamic>? postedBody;
   final postedBodies = <Map<String, dynamic>>[];
   bool shouldFail = false;
+  List<Map<String, dynamic>>? clinicalLots = [];
+
+  @override
+  Future<List<Map<String, dynamic>>?> loadPendingClinicalLots(
+    String institution,
+  ) async => clinicalLots;
 
   @override
   Future<void> loadVaccinators(String institution) =>
@@ -455,6 +461,36 @@ void main() {
       expect(controller.postedBodies, isEmpty);
     },
   );
+
+  testWidgets('seguimiento muestra lotes clínicos sin modificar inventario', (
+    tester,
+  ) async {
+    final controller = _FollowUpController()
+      ..clinicalLots = [
+        {
+          'vaccineName': 'BCG',
+          'lotNumber': 'PROV-1',
+          'manufacturer': 'Fabricante',
+          'expiresOn': '2030-01-01',
+          'declaredAt': '2026-01-01T12:00:00Z',
+        },
+      ];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PendingFollowUpsPage(
+          controller: controller,
+          institutionId: 'i',
+          online: true,
+          canRead: true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('BCG · Lote PROV-1'), 200);
+    expect(find.text('BCG · Lote PROV-1'), findsOneWidget);
+    expect(find.text('Fabricante: Fabricante'), findsOneWidget);
+    expect(controller.postedBodies, isEmpty);
+  });
 
   testWidgets('seguimiento distingue vacío, error, permiso y desconexión', (
     tester,

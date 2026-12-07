@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../auth/session_manager.dart';
 import '../network/api_client.dart';
 import '../network/api_exception.dart';
+import '../network/network_info.dart';
 import '../storage/app_database.dart';
 import 'sync_operation.dart';
 import 'sync_outbox.dart';
@@ -18,15 +19,19 @@ class SyncOutcome {
     this.pushed = 0,
     this.pulled = 0,
     this.skipped = false,
+    this.offline = false,
+    this.sessionRequired = false,
     this.error,
   });
 
   final int pushed;
   final int pulled;
   final bool skipped;
+  final bool offline;
+  final bool sessionRequired;
   final String? error;
 
-  bool get isSuccess => error == null;
+  bool get isSuccess => !skipped && error == null;
 }
 
 /// Politica de reintentos (backoff exponencial) del outbox.
@@ -66,6 +71,9 @@ class SyncEngine extends ChangeNotifier {
     this.backoff = const SyncBackoff(),
     this.maxBatchSize = 100,
     this.catalogsApplier,
+    this.refreshLocalCatalogs,
+    this.refreshSession,
+    this.networkInfo,
   }) : _api = apiClient,
        _db = database;
 
@@ -79,6 +87,9 @@ class SyncEngine extends ChangeNotifier {
 
   /// Callback opcional para aplicar la seccion `catalogs` del pull.
   final Future<void> Function(Map<String, dynamic> catalogs)? catalogsApplier;
+  final Future<void> Function(String token)? refreshLocalCatalogs;
+  final Future<void> Function()? refreshSession;
+  final NetworkInfo? networkInfo;
 
   static const _pullCursorKey = 'last_pull_cursor';
   static const _appliedPullKey = 'applied_pull_operations';
@@ -97,16 +108,25 @@ class SyncEngine extends ChangeNotifier {
     _lastOutcome = null;
     notifyListeners();
     try {
+      // Sin red no tocamos la cola ni consumimos reintentos de transporte.
+      if (networkInfo != null && !await networkInfo!.isConnected) {
+        return _lastOutcome = const SyncOutcome(skipped: true, offline: true);
+      }
       await outbox.resetProcessingToPending();
+      await refreshSession?.call();
       final token = await _accessToken();
       if (token == null) {
         return _lastOutcome = const SyncOutcome(skipped: true);
       }
       final pushed = await _push(token);
       final pulled = await _pull(token);
+      await refreshLocalCatalogs?.call(token);
       return _lastOutcome = SyncOutcome(pushed: pushed, pulled: pulled);
     } on ApiException catch (error) {
-      return _lastOutcome = SyncOutcome(error: error.message);
+      return _lastOutcome = SyncOutcome(
+        error: error.message,
+        sessionRequired: error.statusCode == 401,
+      );
     } catch (error) {
       return _lastOutcome = SyncOutcome(error: error.toString());
     } finally {
@@ -121,7 +141,25 @@ class SyncEngine extends ChangeNotifier {
     final entries = await outbox.pendingOperations();
     if (entries.isEmpty) return 0;
 
-    final ordered = SyncQueue.order(entries).take(maxBatchSize).toList();
+    final ordered = <OutboxEntry>[];
+    final selected = <String>{};
+    for (final entry in SyncQueue.order(entries)) {
+      var ready = true;
+      for (final dependency in entry.operation.dependencies) {
+        if (selected.contains(dependency)) continue;
+        final parent = await outbox.byOperationId(dependency);
+        if (parent != null && parent.status != SyncOutboxStatus.completed) {
+          ready = false;
+          break;
+        }
+      }
+      if (ready) {
+        ordered.add(entry);
+        selected.add(entry.operation.operationId);
+      }
+      if (ordered.length == maxBatchSize) break;
+    }
+    if (ordered.isEmpty) return 0;
     final byId = {
       for (final entry in ordered) entry.operation.operationId: entry,
     };
@@ -136,31 +174,49 @@ class SyncEngine extends ChangeNotifier {
       ]);
     } catch (error) {
       await _scheduleTransportRetry(ordered, error);
-      return 0;
+      rethrow;
     }
 
     final accepted = (response['accepted'] as List<dynamic>?) ?? const [];
     final rejected = (response['rejected'] as List<dynamic>?) ?? const [];
 
     var acceptedCount = 0;
+    final acknowledged = <String>{};
     for (final rawId in accepted) {
       final operationId = rawId.toString();
-      await outbox.markCompleted(operationId);
       final entry = byId[operationId];
-      if (entry != null) await _markAggregateSynced(entry.operation);
+      if (entry == null || !acknowledged.add(operationId)) continue;
+      await _db.transaction(() async {
+        await outbox.markCompleted(operationId);
+        await _markAggregateSynced(entry.operation);
+      });
       acceptedCount++;
     }
 
     for (final raw in rejected) {
       if (raw is! Map<String, dynamic>) continue;
       final operationId = raw['operationId']?.toString();
-      if (operationId == null) continue;
+      if (operationId == null ||
+          !byId.containsKey(operationId) ||
+          !acknowledged.add(operationId)) {
+        continue;
+      }
       await _handleRejection(
         operationId,
         raw['reason']?.toString(),
         raw['error']?.toString(),
         byId[operationId],
       );
+    }
+    final missing = ordered
+        .where((entry) => !acknowledged.contains(entry.operation.operationId))
+        .toList();
+    if (missing.isNotEmpty) {
+      const error = ApiException(
+        'El servidor no confirmó todas las operaciones.',
+      );
+      await _scheduleTransportRetry(missing, error);
+      throw error;
     }
     return acceptedCount;
   }
@@ -173,21 +229,12 @@ class SyncEngine extends ChangeNotifier {
     for (final entry in entries) {
       final operationId = entry.operation.operationId;
       final nextCount = entry.retryCount + 1;
-      if (nextCount > backoff.maxRetries) {
-        await outbox.markFailed(
-          operationId,
-          retryCount: nextCount,
-          nextRetryAtEpoch: 0,
-          error: message,
-        );
-      } else {
-        await outbox.scheduleRetry(
-          operationId,
-          retryCount: nextCount,
-          nextRetryAtEpoch: _epochIn(backoff.delayFor(nextCount)),
-          error: message,
-        );
-      }
+      await outbox.scheduleRetry(
+        operationId,
+        retryCount: nextCount,
+        nextRetryAtEpoch: _epochIn(backoff.delayFor(nextCount)),
+        error: message,
+      );
     }
   }
 
@@ -231,6 +278,14 @@ class SyncEngine extends ChangeNotifier {
     SyncOperation operation,
     SyncAggregateState state,
   ) async {
+    if (state == SyncAggregateState.synced) {
+      final pending = await outbox.unresolvedEntries();
+      if (pending.any(
+        (entry) => entry.operation.aggregateId == operation.aggregateId,
+      )) {
+        return;
+      }
+    }
     switch (operation.commandType) {
       case SyncCommandType.createPatient:
         await _db.updatePatientSyncState(operation.aggregateId, state.value);
@@ -242,6 +297,8 @@ class SyncEngine extends ChangeNotifier {
           state.value,
           status: state == SyncAggregateState.synced ? 'COMPLETED' : null,
         );
+      case SyncCommandType.updateAttention:
+        await _db.updateAttentionSyncState(operation.aggregateId, state.value);
       case SyncCommandType.registerAppliedDose:
         await _db.updateDoseSyncState(operation.aggregateId, state.value);
     }
@@ -255,33 +312,48 @@ class SyncEngine extends ChangeNotifier {
     final rawOperations =
         (response['operations'] as List<dynamic>?) ?? const [];
 
-    final applied = await _loadAppliedPullIds();
-    var appliedCount = 0;
-    for (final raw in rawOperations) {
-      if (raw is! Map<String, dynamic>) continue;
-      final operation = SyncOperation.fromJson(raw);
-      if (applied.contains(operation.operationId)) continue;
-      await _applyPulledOperation(operation);
-      applied.add(operation.operationId);
-      appliedCount++;
-    }
-    await _saveAppliedPullIds(applied);
+    return _db.transaction(() async {
+      final applied = await _loadAppliedPullIds();
+      var appliedCount = 0;
+      for (final raw in rawOperations) {
+        if (raw is! Map<String, dynamic>) continue;
+        final operation = SyncOperation.fromJson(raw);
+        if (applied.contains(operation.operationId)) continue;
+        // El eco de nuestras escrituras no debe restaurar un DRAFT sobre un
+        // cierre local ni borrar cambios que todavia esperan confirmacion.
+        final own = await outbox.byOperationId(operation.operationId);
+        if (own == null) {
+          final pending = await outbox.unresolvedEntries();
+          if (pending.any(
+            (e) => e.operation.aggregateId == operation.aggregateId,
+          )) {
+            throw const ApiException(
+              'Hay cambios locales pendientes de conciliar.',
+            );
+          }
+          await _applyPulledOperation(operation);
+        }
+        applied.add(operation.operationId);
+        appliedCount++;
+      }
+      await _saveAppliedPullIds(applied);
 
-    final nextCursor = response['nextCursor']?.toString();
-    if (nextCursor != null && nextCursor.isNotEmpty) {
-      await _db.setSyncMetadata(_pullCursorKey, nextCursor);
-    }
+      final nextCursor = response['nextCursor']?.toString();
+      if (nextCursor != null && nextCursor.isNotEmpty) {
+        await _db.setSyncMetadata(_pullCursorKey, nextCursor);
+      }
 
-    final catalogs = response['catalogs'];
-    if (catalogs is Map<String, dynamic> && catalogsApplier != null) {
-      await catalogsApplier!(catalogs);
-    }
-    return appliedCount;
+      final catalogs = response['catalogs'];
+      if (catalogs is Map<String, dynamic> && catalogsApplier != null) {
+        await catalogsApplier!(catalogs);
+      }
+      return appliedCount;
+    });
   }
 
   Future<void> _applyPulledOperation(SyncOperation operation) async {
     final institutionId = await _institutionId();
-    if (institutionId == null) return;
+    if (institutionId == null) throw StateError('No hay perfil local.');
     final payload = operation.payload;
 
     switch (operation.commandType) {
@@ -369,6 +441,18 @@ class SyncEngine extends ChangeNotifier {
           operation.aggregateId,
           SyncAggregateState.synced.value,
           status: 'COMPLETED',
+        );
+      case SyncCommandType.updateAttention:
+        await (_db.update(
+          _db.attentionsLocal,
+        )..where((t) => t.id.equals(operation.aggregateId))).write(
+          AttentionsLocalCompanion(
+            details: Value(jsonEncode(payload)),
+            observations: Value(_nullable(payload['observations'])),
+            attentionDate: payload['attentionDate'] == null
+                ? const Value.absent()
+                : Value(_epoch(payload['attentionDate'])),
+          ),
         );
     }
   }

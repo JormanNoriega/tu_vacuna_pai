@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
+
 import '../network/network_info.dart';
 import 'sync_engine.dart';
 
@@ -7,11 +9,11 @@ import 'sync_engine.dart';
 ///
 /// No autoriza operaciones: solo decide *cuando* intentar sincronizar. El
 /// engine ignora los ciclos solapados.
-class SyncScheduler {
+class SyncScheduler with WidgetsBindingObserver {
   SyncScheduler({
     required this.engine,
     required this.networkInfo,
-    this.interval = const Duration(seconds: 60),
+    this.interval = const Duration(seconds: 30),
     this.onAfterSync,
   });
 
@@ -26,31 +28,61 @@ class SyncScheduler {
   StreamSubscription<bool>? _connectivitySubscription;
   Timer? _timer;
   bool _started = false;
+  bool _running = false;
+  bool _rerun = false;
 
   Future<void> _run() async {
-    await engine.syncOnce();
-    await onAfterSync?.call();
+    if (!_started) return;
+    if (_running) {
+      _rerun = true;
+      return;
+    }
+    _running = true;
+    try {
+      do {
+        _rerun = false;
+        if (await networkInfo.isConnected && _started) {
+          await engine.syncOnce();
+          await onAfterSync?.call();
+        }
+      } while (_started && _rerun);
+    } catch (_) {
+      // Un fallo del plugin o del refresco no detiene el siguiente intento.
+    } finally {
+      _running = false;
+    }
   }
 
   void start() {
     if (_started) return;
     _started = true;
-    _connectivitySubscription = networkInfo.connectivityChanges.listen((
-      connected,
-    ) {
-      if (connected) unawaited(_run());
-    });
+    WidgetsBinding.instance.addObserver(this);
+    _connectivitySubscription = networkInfo.connectivityChanges.listen(
+      (connected) {
+        if (connected) unawaited(_run());
+      },
+      onError: (Object _) {
+        // El intervalo y el retorno a primer plano siguen comprobando la red.
+      },
+    );
     _timer = Timer.periodic(interval, (_) => unawaited(_run()));
     unawaited(_run());
   }
 
   Future<SyncOutcome> trigger() => engine.syncOnce();
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _started) unawaited(_run());
+  }
+
   Future<void> dispose() async {
+    _started = false;
     await _connectivitySubscription?.cancel();
     _connectivitySubscription = null;
     _timer?.cancel();
     _timer = null;
     _started = false;
+    WidgetsBinding.instance.removeObserver(this);
   }
 }

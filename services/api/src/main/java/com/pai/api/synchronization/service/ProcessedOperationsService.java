@@ -25,10 +25,45 @@ public class ProcessedOperationsService implements ProcessedOperationsPort {
 
   private final ProcessedOperationRepository repository;
   private final JsonSerializer json;
+  private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
-  public ProcessedOperationsService(ProcessedOperationRepository repository, JsonSerializer json) {
+  public ProcessedOperationsService(ProcessedOperationRepository repository, JsonSerializer json,
+      org.springframework.jdbc.core.JdbcTemplate jdbc) {
     this.repository = repository;
     this.json = json;
+    this.jdbc = jdbc;
+  }
+
+  @Override
+  public void lock(String operationId) {
+    UUID id = parse(operationId);
+    if (id == null) return;
+    // El bloqueo vive hasta COMMIT/ROLLBACK de la escritura de dominio.
+    jdbc.query("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))",
+        rs -> { }, id.toString());
+  }
+
+  @Override
+  public void validateIdentity(String operationId, String commandType, UUID aggregateId,
+      UUID institutionId) {
+    var row = repository.findById(parse(operationId)).orElseThrow();
+    if (!row.getCommandType().equals(commandType) ||
+        !row.getAggregateId().equals(aggregateId) ||
+        !java.util.Objects.equals(row.getInstitutionId(), institutionId)) {
+      throw new IllegalArgumentException("operationId ya utilizado para otra operación.");
+    }
+  }
+
+  @Override
+  public void validateReplay(String operationId, String commandType, UUID institutionId,
+      Object payload) {
+    var row = repository.findById(parse(operationId)).orElseThrow();
+    if (!row.getCommandType().equals(commandType) ||
+        !java.util.Objects.equals(row.getInstitutionId(), institutionId) ||
+        !json.read(row.getPayload(), java.util.Map.class).equals(
+             json.read(json.write(payload), java.util.Map.class))) {
+      throw new IllegalArgumentException("operationId ya utilizado con otros datos.");
+    }
   }
 
   /**
@@ -75,8 +110,8 @@ public class ProcessedOperationsService implements ProcessedOperationsPort {
         commandType,
         aggregateId,
         institutionId,
-        json.writeOrEmpty(payload),
-        json.writeOrEmpty(response),
+        json.write(payload),
+        json.write(response),
         Instant.now()));
   }
 

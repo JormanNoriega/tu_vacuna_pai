@@ -3,7 +3,7 @@ spring:
     name: api
 
   # --- Carga de variables locales (dev) ---
-  # Spring Boot lee .env por defecto, no .env.local. Con este import se respeta
+  # Spring Boot no carga archivos .env automaticamente. Este import respeta
   # la convencion del repo (.env.local, gitignored). Se listan ambas rutas para
   # funcionar tanto al correr desde la raiz del repo (VS Code) como desde
   # services/api (terminal). En produccion no existe el archivo y el prefijo
@@ -49,14 +49,14 @@ spring:
     oauth2:
       resourceserver:
         jwt:
-          issuer-uri: ${SUPABASE_AUTH_ISSUER:https://jfxkrznzhfvecaaixkjv.supabase.co/auth/v1}
+          issuer-uri: ${SUPABASE_AUTH_ISSUER}
 
   jackson:
     default-property-inclusion: non_null
 
 # --- Edge Functions de Supabase (aprovisionamiento de identidad) ---
 app:
-  auth-functions-url: ${AUTH_FUNCTIONS_URL:https://jfxkrznzhfvecaaixkjv.supabase.co/functions/v1}
+  auth-functions-url: ${AUTH_FUNCTIONS_URL}
   # Funcionalidades disponibles por defecto; conservan sus permisos y controles.
   inventory:
     api-enabled: true

@@ -72,6 +72,7 @@ public class AttentionService {
   private final IdempotencyCoordinator coordinator;
   private final AttentionMapper mapper;
   private final DoseCommandPayloadFactory dosePayloadFactory;
+  private final ClinicalLotPolicy clinicalLots;
 
   public AttentionService(
       AttentionRepository attentions,
@@ -82,7 +83,8 @@ public class AttentionService {
       DataScope dataScope,
       IdempotencyCoordinator coordinator,
       AttentionMapper mapper,
-      DoseCommandPayloadFactory dosePayloadFactory) {
+      DoseCommandPayloadFactory dosePayloadFactory,
+      ClinicalLotPolicy clinicalLots) {
     this.attentions = attentions;
     this.doses = doses;
     this.patientScope = patientScope;
@@ -92,6 +94,7 @@ public class AttentionService {
     this.coordinator = coordinator;
     this.mapper = mapper;
     this.dosePayloadFactory = dosePayloadFactory;
+    this.clinicalLots = clinicalLots;
   }
 
   @Transactional
@@ -291,7 +294,8 @@ public class AttentionService {
                   .id(doseId)
                   .attentionId(attentionId)
                   .applicationDate(request.applicationDate())
-                  .lot(request.lotId(), Strings.blankToNull(request.lotNumber()))
+                  .lot(clinicalLots.resolve(actorId, institutionId, request),
+                      Strings.blankToNull(request.lotNumber()))
                   .vaccine(
                       selection.vaccineId(),
                       vaccine.getName(),
@@ -344,6 +348,27 @@ public class AttentionService {
   }
 
   // ---------- helpers ----------
+  /** Detalles del borrador offline: secuenciados por las dependencias del outbox. */
+  @Transactional
+  public AttentionResponse updateOffline(UUID actorId, String operationId, UUID attentionId,
+      UpdateAttentionRequest request) {
+    return coordinator.execute(operationId, "UPDATE_ATTENTION", AttentionResponse.class,
+        () -> auditContext(actorId, AuditAction.ATTENTION_UPDATED, AuditResourceType.ATTENTION),
+        () -> request, () -> {
+          var actor = identity.resolve(actorId);
+          var attention = requireScoped(actor, attentionId);
+          requireEditable(attention);
+          if (!attention.getProfessionalId().equals(actorId))
+            throw new InvalidClinicalStateException("Solo el autor puede actualizar su borrador offline.");
+          Instant now = Instant.now();
+          attention.updateDetails(request.attentionDate() == null ? attention.getAttentionDate()
+              : request.attentionDate(), Strings.blankToNull(request.observations()), now);
+          attention.applyRegistrationDetails(request.completeScheme(), request.paiwebRegistered(),
+              Strings.blankToNull(request.paiwebNotRegisteredReason()), now);
+          attentions.saveAndFlush(attention);
+          return new IdempotencyCoordinator.WriteResult<>(attentionId, response(attention));
+        });
+  }
 
   private record Cancellation(Object resource, String reason) {}
 

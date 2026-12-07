@@ -79,6 +79,7 @@ class MetricsRepositoryImpl implements MetricsRepository {
         case SyncCommandType.registerAppliedDose:
           pendingDoses++;
         case SyncCommandType.createPatient:
+        case SyncCommandType.updateAttention:
         case SyncCommandType.completeAttention:
           break;
       }

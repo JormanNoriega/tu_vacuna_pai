@@ -208,6 +208,7 @@ class PatientGuardiansLocal extends Table {
 
 /// Working set local de atenciones.
 class AttentionsLocal extends Table {
+  TextColumn get details => text().withDefault(const Constant('{}'))();
   TextColumn get id => text()();
   TextColumn get institutionId => text()();
   TextColumn get patientId => text()();
@@ -231,6 +232,7 @@ class AttentionsLocal extends Table {
 
 /// Working set local de dosis aplicadas (append-only).
 class AppliedDosesLocal extends Table {
+  TextColumn get details => text().withDefault(const Constant('{}'))();
   TextColumn get id => text()();
   TextColumn get attentionId => text()();
   TextColumn get vaccineId => text().nullable()();
@@ -353,7 +355,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -398,6 +400,10 @@ class AppDatabase extends _$AppDatabase {
         // V7: coordenadas geograficas opcionales de la atencion (latitud y longitud).
         await m.addColumn(attentionsLocal, attentionsLocal.latitude);
         await m.addColumn(attentionsLocal, attentionsLocal.longitude);
+      }
+      if (from >= 5 && from < 8) {
+        await m.addColumn(attentionsLocal, attentionsLocal.details);
+        await m.addColumn(appliedDosesLocal, appliedDosesLocal.details);
       }
     },
   );

@@ -21,7 +21,17 @@ import java.util.UUID;
  */
 @Entity
 @Table(name = "applied_doses", schema = "app")
-public class AppliedDoseEntity {
+public class AppliedDoseEntity implements org.springframework.data.domain.Persistable<UUID> {
+
+  @jakarta.persistence.Transient
+  private boolean newEntity = true;
+
+  @Override
+  public boolean isNew() { return newEntity; }
+
+  @jakarta.persistence.PostLoad
+  @jakarta.persistence.PostPersist
+  private void markPersisted() { newEntity = false; }
 
   public enum Status {
     REGISTERED,

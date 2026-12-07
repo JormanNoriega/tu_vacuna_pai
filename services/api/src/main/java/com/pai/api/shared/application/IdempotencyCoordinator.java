@@ -54,8 +54,11 @@ public class IdempotencyCoordinator {
       Supplier<AuditContext> context,
       Supplier<Object> payload,
       Supplier<WriteResult<T>> body) {
+    processedOperations.lock(operationId);
     var previous = processedOperations.find(operationId, responseType);
     if (previous.isPresent()) {
+      processedOperations.validateReplay(operationId, commandType,
+          context.get().institutionId(), payload.get());
       return previous.get();
     }
     WriteResult<T> result = body.get();

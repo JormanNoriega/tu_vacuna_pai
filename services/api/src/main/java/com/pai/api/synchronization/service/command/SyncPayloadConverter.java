@@ -32,6 +32,16 @@ public class SyncPayloadConverter {
   public RegisterDoseRequest convertDose(SyncOperation operation) {
     Map<String, Object> payload = new HashMap<>(Strings.safe(operation.payload()));
     payload.remove("attentionId");
+    // Los textos son snapshots locales; el servidor los obtiene del catalogo.
+    payload.remove("vaccineName");
+    payload.remove("doseLabel");
+    if (payload.get("provisionalLot") instanceof Map<?, ?> provisional) {
+      Map<String, Object> declaration = new HashMap<>();
+      provisional.forEach((key, value) -> declaration.put(key.toString(), value));
+      declaration.remove("vaccineId");
+      declaration.remove("provisional");
+      payload.put("provisionalLot", declaration);
+    }
     return json.convert(payload, RegisterDoseRequest.class);
   }
 

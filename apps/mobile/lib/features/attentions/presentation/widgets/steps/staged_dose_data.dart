@@ -1,3 +1,6 @@
+import '../../../../../core/utils/uuid.dart';
+import '../../../../inventory/data/clinical_lot_repository.dart';
+
 /// Representa una dosis configurada en el borrador de la atención (Paso 3).
 class StagedDose {
   StagedDose({
@@ -22,7 +25,54 @@ class StagedDose {
     this.observationName,
     this.customObservation,
     this.isCompleted = false,
-  });
+    this.lot,
+    String? id,
+  }) : id = id ?? uuidV4();
+
+  final String id;
+  ClinicalLot? lot;
+
+  Map<String, dynamic> toJson() => {
+    'id': id, 'vaccineId': vaccineId, 'doseOptionId': doseOptionId,
+    'vaccineName': vaccineName, 'doseDisplayName': doseDisplayName,
+    'applicationDate': applicationDate.toIso8601String(),
+    'lotNumber': lotNumber, 'lot': lot?.toJson(),
+    'selectedLaboratoryId': selectedLaboratoryId, 'laboratoryName': laboratoryName,
+    'selectedSyringeId': selectedSyringeId, 'syringeName': syringeName,
+    'syringeLot': syringeLot, 'selectedDropperId': selectedDropperId,
+    'dropperName': dropperName, 'diluent': diluent,
+    'pneumococcalTypeOptionId': pneumococcalTypeOptionId,
+    'pneumococcalTypeName': pneumococcalTypeName,
+    'vialCount': vialCount, 'selectedObservationId': selectedObservationId,
+    'observationName': observationName, 'customObservation': customObservation,
+    'isCompleted': isCompleted,
+  };
+
+  factory StagedDose.fromJson(Map<String, dynamic> data) => StagedDose(
+    id: data['id'] as String,
+    vaccineId: data['vaccineId'] as String,
+    doseOptionId: data['doseOptionId'] as String,
+    vaccineName: data['vaccineName'] as String,
+    doseDisplayName: data['doseDisplayName'] as String,
+    applicationDate: DateTime.parse(data['applicationDate'] as String),
+    lotNumber: data['lotNumber'] as String? ?? '',
+    lot: data['lot'] == null ? null : ClinicalLot.fromJson(data['lot'] as Map<String, dynamic>),
+    selectedLaboratoryId: data['selectedLaboratoryId'] as String?,
+    laboratoryName: data['laboratoryName'] as String?,
+    selectedSyringeId: data['selectedSyringeId'] as String?,
+    syringeName: data['syringeName'] as String?,
+    syringeLot: data['syringeLot'] as String?,
+    selectedDropperId: data['selectedDropperId'] as String?,
+    dropperName: data['dropperName'] as String?,
+    diluent: data['diluent'] as String?,
+    pneumococcalTypeOptionId: data['pneumococcalTypeOptionId'] as String?,
+    pneumococcalTypeName: data['pneumococcalTypeName'] as String?,
+    vialCount: data['vialCount'] as int?,
+    selectedObservationId: data['selectedObservationId'] as String?,
+    observationName: data['observationName'] as String?,
+    customObservation: data['customObservation'] as String?,
+    isCompleted: data['isCompleted'] == true,
+  );
 
   final String vaccineId;
   final String doseOptionId;
@@ -68,6 +118,8 @@ class StagedDose {
     String? customObservation,
     bool? isCompleted,
   }) => StagedDose(
+    id: id,
+    lot: lot,
     vaccineId: vaccineId,
     doseOptionId: doseOptionId,
     vaccineName: vaccineName,

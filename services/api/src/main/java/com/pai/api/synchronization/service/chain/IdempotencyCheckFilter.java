@@ -21,8 +21,17 @@ public class IdempotencyCheckFilter extends AbstractSyncOperationFilter {
   protected SyncOperationResult handleCurrent(SyncOperationContext context) {
     UUID operationId = context.operation().operationId();
     if (processedOperations.exists(operationId.toString())) {
-      // Idempotencia: ya fue procesada con exito anteriormente, no requiere re-ejecutar.
-      return SyncOperationResult.accept();
+      try {
+        var institution = context.actor().getInstitution();
+        processedOperations.validateIdentity(operationId.toString(),
+            context.operation().commandType(), context.operation().aggregateId(),
+            institution == null ? null : institution.getId());
+      } catch (IllegalArgumentException ex) {
+        return SyncOperationResult.reject(operationId, "INVALID_PAYLOAD", ex.getMessage());
+      }
+      // El coordinador de dominio valida el payload normalizado y devuelve la
+      // respuesta original sin repetir los efectos de la escritura.
+      return proceed(context);
     }
     return proceed(context);
   }
