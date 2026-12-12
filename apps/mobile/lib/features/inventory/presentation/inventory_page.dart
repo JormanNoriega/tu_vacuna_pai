@@ -12,7 +12,6 @@ import 'custody_event_form_page.dart';
 import 'inventory_report.dart';
 import 'receipt_form_page.dart';
 import 'pending_follow_ups_page.dart';
-import 'widgets/admin_web_delivery_view.dart';
 
 // THESIS: dos tareas explícitas, entregar a una persona u organizar una jornada.
 // OWN-WORLD: Material claro, listas y jerarquía; azul reservado para acciones.
@@ -63,11 +62,16 @@ class _InventoryPageState extends State<InventoryPage> {
     super.initState();
     _tab = widget.admin && widget.initialTab == 1 ? 1 : 0;
     if (widget.online) _load();
+    _handleSubAction(widget.initialSubAction);
   }
 
   @override
   void didUpdateWidget(covariant InventoryPage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.initialSubAction != null &&
+        widget.initialSubAction != oldWidget.initialSubAction) {
+      _handleSubAction(widget.initialSubAction);
+    }
     if (oldWidget.institutionId != widget.institutionId ||
         oldWidget.admin != widget.admin) {
       _request++;
@@ -82,6 +86,39 @@ class _InventoryPageState extends State<InventoryPage> {
     } else if (!oldWidget.online && widget.online) {
       _load();
     }
+  }
+
+  void _handleSubAction(String? action) {
+    if (action == null || !widget.admin) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final value = action.toLowerCase();
+      if (value == 'jornadas' || value == 'campanas') {
+        setState(() => _tab = 1);
+      } else if (value == 'custodia' || value == 'cierre') {
+        if (widget.online) {
+          _open(CustodyPage(
+            controller: widget.controller,
+            institutionId: widget.institutionId,
+            admin: widget.admin,
+            canWrite: widget.canWrite,
+            online: widget.online,
+          ));
+        }
+      } else if (value == 'conciliacion' || value == 'diferencias') {
+        if (widget.online) {
+          _open(PendingFollowUpsPage(
+            controller: widget.controller,
+            institutionId: widget.institutionId,
+            online: widget.online,
+            canRead: true,
+          ));
+        }
+      } else {
+        setState(() => _tab = 0);
+      }
+      widget.onSubActionHandled?.call();
+    });
   }
 
   Future<void> _load() async {
@@ -189,20 +226,10 @@ class _InventoryPageState extends State<InventoryPage> {
   @override
   Widget build(BuildContext context) {
     final isDesktop = MediaQuery.sizeOf(context).width >= 960 && widget.admin;
-    if (isDesktop) {
-      return AdminWebDeliveryView(
-        controller: widget.controller,
-        institutionId: widget.institutionId,
-        institutionName: widget.institutionName ?? 'Institución PAI',
-        canWrite: widget.canWrite,
-        online: widget.online,
-        initialSubAction: widget.initialSubAction,
-        onSubActionHandled: widget.onSubActionHandled,
-      );
-    }
-
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: isDesktop
+          ? const Color(0xFFEFF4FF)
+          : const Color(0xFFF8FAFC),
       appBar: widget.embedded
           ? null
           : AppBar(
@@ -237,12 +264,14 @@ class _InventoryPageState extends State<InventoryPage> {
               builder: (context, _) => Align(
                 alignment: Alignment.topCenter,
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 960),
+                  constraints: BoxConstraints(maxWidth: isDesktop ? 1200 : 960),
                   child: Column(
                     children: [
                       if (widget.admin)
                         Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+                          padding: EdgeInsets.fromLTRB(
+                            isDesktop ? 32 : 20, 16, isDesktop ? 32 : 20, 8,
+                          ),
                           child: SizedBox(
                             width: double.infinity,
                             child: SegmentedButton<int>(
@@ -303,7 +332,9 @@ class _InventoryPageState extends State<InventoryPage> {
                           onRefresh: _load,
                           child: ListView(
                             physics: const AlwaysScrollableScrollPhysics(),
-                            padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
+                            padding: EdgeInsets.fromLTRB(
+                              isDesktop ? 32 : 20, 20, isDesktop ? 32 : 20, 100,
+                            ),
                             children: [
                               _heading(context),
                               const SizedBox(height: 24),
@@ -342,6 +373,7 @@ class _InventoryPageState extends State<InventoryPage> {
   }
 
   Widget _heading(BuildContext context) {
+    final wide = widget.admin && MediaQuery.sizeOf(context).width >= 960;
     final jornadas = widget.admin && _tab == 1;
     final titleText = jornadas
         ? 'Organiza una jornada'
@@ -357,6 +389,17 @@ class _InventoryPageState extends State<InventoryPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (wide && widget.institutionName != null) ...[
+          Text(
+            widget.institutionName!,
+            style: const TextStyle(
+              color: Color(0xFF006A63),
+              fontWeight: FontWeight.w700,
+              fontSize: 13,
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
         Row(
           children: [
             Expanded(
@@ -494,7 +537,7 @@ class _InventoryPageState extends State<InventoryPage> {
         if (widget.admin && widget.canWrite) ...[
           const SizedBox(height: 14),
           SizedBox(
-            width: double.infinity,
+            width: wide ? 260 : double.infinity,
             height: 50,
             child: FilledButton.icon(
               onPressed: _blocked || _error != null
@@ -516,7 +559,7 @@ class _InventoryPageState extends State<InventoryPage> {
                 ),
               ),
               style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF1E60EC),
+                 backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
@@ -580,14 +623,7 @@ class _InventoryPageState extends State<InventoryPage> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFF1F5F9), width: 1.5),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        border: Border.all(color: AppColors.border),
       ),
       child: Material(
         color: Colors.transparent,
@@ -604,19 +640,19 @@ class _InventoryPageState extends State<InventoryPage> {
                 ),
           borderRadius: BorderRadius.circular(16),
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(20),
             child: Row(
               children: [
                 Container(
                   width: 44,
                   height: 44,
                   decoration: BoxDecoration(
-                    color: isActive ? const Color(0xFFECFDF5) : const Color(0xFFF1F5F9),
+                    color: isActive ? AppColors.successSoft : AppColors.surfaceAlt,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(
                     Icons.event_available_rounded,
-                    color: isActive ? const Color(0xFF059669) : const Color(0xFF64748B),
+                    color: isActive ? AppColors.success : AppColors.slate,
                     size: 22,
                   ),
                 ),
@@ -631,52 +667,59 @@ class _InventoryPageState extends State<InventoryPage> {
                             child: Text(
                               '${campaign['name']}',
                               style: const TextStyle(
-                                fontSize: 15,
+                                fontSize: 16,
                                 fontWeight: FontWeight.w700,
-                                color: Color(0xFF0F172A),
+                                color: AppColors.ink,
                               ),
                             ),
                           ),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(
-                              color: isActive ? const Color(0xFFECFDF5) : const Color(0xFFF1F5F9),
+                              color: isActive ? AppColors.successSoft : AppColors.surfaceAlt,
                               borderRadius: BorderRadius.circular(6),
                               border: Border.all(
-                                color: isActive ? const Color(0xFFA7F3D0) : const Color(0xFFE2E8F0),
+                                color: AppColors.border,
                               ),
                             ),
                             child: Text(
                               isActive ? 'Activa' : 'Finalizada',
                               style: TextStyle(
-                                fontSize: 11,
+                                fontSize: 13,
                                 fontWeight: FontWeight.w700,
-                                color: isActive ? const Color(0xFF047857) : const Color(0xFF64748B),
+                                color: isActive ? AppColors.success : AppColors.slate,
                               ),
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 12),
                       Row(
                         children: [
                           const Icon(Icons.location_on_outlined, size: 14, color: AppColors.slate),
                           const SizedBox(width: 4),
                           Expanded(
                             child: Text(
-                              '${campaign['location']} · ${campaignDates(campaign)}',
-                              style: const TextStyle(fontSize: 12.5, color: AppColors.slate),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                              '${campaign['location'] ?? 'Lugar no informado'}',
+                              style: const TextStyle(fontSize: 14, color: AppColors.slate),
                             ),
                           ),
                         ],
                       ),
+                      const SizedBox(height: 6),
+                      Row(children: [
+                        const Icon(Icons.calendar_today_outlined, size: 14, color: AppColors.slate),
+                        const SizedBox(width: 4),
+                        Expanded(child: Text(
+                          campaignDates(campaign),
+                          style: const TextStyle(fontSize: 14, color: AppColors.slate),
+                        )),
+                      ]),
                     ],
                   ),
                 ),
                 const SizedBox(width: 10),
-                const Icon(Icons.chevron_right_rounded, size: 20, color: Color(0xFF94A3B8)),
+                const Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.primary),
               ],
             ),
           ),

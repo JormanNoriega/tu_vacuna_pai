@@ -70,7 +70,7 @@ class _AdminWebSidebarState extends State<AdminWebSidebar>
   late final AnimationController _animController;
   late final Animation<double> _animation;
   final Set<String> _expandedSubmenus = {};
-  bool _isExpanded = false;
+  bool _isExpanded = true;
 
   @override
   void initState() {
@@ -78,6 +78,7 @@ class _AdminWebSidebarState extends State<AdminWebSidebar>
     _animController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 220),
+      value: 1,
     );
     _animation = CurvedAnimation(
       parent: _animController,

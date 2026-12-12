@@ -134,6 +134,32 @@ void main() {
   });
 
   test(
+    'reintento de dosis conserva evidencia y rechaza cambios con el mismo id',
+    () async {
+      final attention = await clinical.createAttentionLocal(patientId: 'pat-1');
+      Future<ClinicalWrite<AppliedDosesLocalData>> register(
+        String manufacturer, {
+        bool reordered = false,
+      }) => clinical.registerDose(
+        id: 'stable-dose',
+        attentionId: attention.id,
+        vaccineId: 'vac-1',
+        doseOptionId: 'dose-1',
+        vaccineNameSnapshot: 'BCG',
+        provisionalLot: reordered
+            ? {'manufacturer': manufacturer, 'lotNumber': 'LOT-1'}
+            : {'lotNumber': 'LOT-1', 'manufacturer': manufacturer},
+      );
+      final original = await register('Original');
+      final retry = await register('Original', reordered: true);
+      expect(retry.entity, original.entity);
+      await expectLater(register('Changed'), throwsStateError);
+      expect(await db.appliedDoseLocalById('stable-dose'), original.entity);
+      expect(await outbox.pendingCount(), 2);
+    },
+  );
+
+  test(
     'persiste coordenadas geograficas en atencion local y payload del outbox',
     () async {
       final attention = await clinical.createAttentionLocal(

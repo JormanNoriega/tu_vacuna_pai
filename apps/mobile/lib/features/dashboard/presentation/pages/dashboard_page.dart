@@ -735,7 +735,8 @@ class _DashboardPageState extends State<DashboardPage> {
         : _desktopCustomSection == 'estadisticas'
         ? AdminWebStatisticsRealView(
             institutionName: widget.user.institution.name,
-            offline: widget.sessionStatus != SessionStatus.signedIn,
+            offline: widget.sessionStatus != SessionStatus.signedIn ||
+                _liveReason == OfflineReason.noNetwork,
             onRefresh: () async => _reloadMetrics(),
             controller: widget.statisticsController,
           )

@@ -1,4 +1,6 @@
 import 'dart:convert';
+
+import 'package:collection/collection.dart';
 import 'package:drift/drift.dart' show Value, OrderingTerm;
 
 import '../storage/app_database.dart';
@@ -61,10 +63,11 @@ class ClinicalOfflineRepository {
   }
 
   Future<List<String>> _dependencies(String aggregateId) async {
-    final rows = await (_db.select(_db.syncOutbox)
-          ..where((t) => t.aggregateId.equals(aggregateId))
-          ..orderBy([(t) => OrderingTerm.asc(t.id)]))
-        .get();
+    final rows =
+        await (_db.select(_db.syncOutbox)
+              ..where((t) => t.aggregateId.equals(aggregateId))
+              ..orderBy([(t) => OrderingTerm.asc(t.id)]))
+            .get();
     return rows.map((row) => row.operationId).toList();
   }
 
@@ -181,10 +184,6 @@ class ClinicalOfflineRepository {
     List<String> dependencies = const [],
   }) async {
     final doseId = id ?? uuidV4();
-    final existing = await _db.appliedDoseLocalById(doseId);
-    if (existing != null) {
-      return ClinicalWrite(entity: existing, operationId: doseId);
-    }
     final operation = SyncOperation(
       operationId: doseId,
       commandType: SyncCommandType.registerAppliedDose,
@@ -212,6 +211,19 @@ class ClinicalOfflineRepository {
       summary: 'Vacuna aplicada - $vaccineNameSnapshot',
       dependencies: dependencies,
     );
+
+    final existing = await _db.appliedDoseLocalById(doseId);
+    if (existing != null) {
+      if (!const DeepCollectionEquality().equals(
+            jsonDecode(existing.details),
+            operation.payload,
+          )) {
+        throw StateError(
+          'El identificador de dosis ya se utilizó con otros datos.',
+        );
+      }
+      return ClinicalWrite(entity: existing, operationId: doseId);
+    }
 
     await _outbox.commitLocalWrite(
       writeLocal: () => _db.upsertAppliedDoseLocal(
@@ -295,7 +307,9 @@ class ClinicalOfflineRepository {
 
   Future<Patient> createPatientLocal(NewPatientInput input) async {
     final existing = await findPatients(
-      documentType: input.documentType, documentNumber: input.documentNumber);
+      documentType: input.documentType,
+      documentNumber: input.documentNumber,
+    );
     if (existing.isNotEmpty) return existing.first;
     final write = await createPatient(
       institutionId: await _institutionId(),
@@ -323,7 +337,10 @@ class ClinicalOfflineRepository {
       latitude: latitude,
       longitude: longitude,
       summary: summary,
-      dependencies: {...dependencies, ...await _dependencies(patientId)}.toList(),
+      dependencies: {
+        ...dependencies,
+        ...await _dependencies(patientId),
+      }.toList(),
     );
     return _toAttention(write.entity);
   }
@@ -370,7 +387,10 @@ class ClinicalOfflineRepository {
       diluent: diluent,
       vialCount: vialCount,
       customObservation: customObservation,
-      dependencies: {...dependencies, ...await _dependencies(attentionId)}.toList(),
+      dependencies: {
+        ...dependencies,
+        ...await _dependencies(attentionId),
+      }.toList(),
     );
     return _toDose(write.entity);
   }
@@ -380,7 +400,9 @@ class ClinicalOfflineRepository {
     List<String> dependencies = const [],
   }) async {
     final attention = await _db.attentionLocalById(attentionId);
-    if (attention?.status == 'COMPLETED') return attentionLocalWithDoses(attentionId);
+    if (attention?.status == 'COMPLETED') {
+      return attentionLocalWithDoses(attentionId);
+    }
     final doseRows = await _db.appliedDosesLocalByAttention(attentionId);
     final parents = {...dependencies, ...await _dependencies(attentionId)};
     for (final dose in doseRows) {
@@ -403,7 +425,8 @@ class ClinicalOfflineRepository {
   }
 
   Future<Attention> updateAttentionLocal(
-    String attentionId, Map<String, dynamic> details,
+    String attentionId,
+    Map<String, dynamic> details,
   ) async {
     final row = await _db.attentionLocalById(attentionId);
     if (row == null || row.status == 'COMPLETED') {
@@ -414,7 +437,8 @@ class ClinicalOfflineRepository {
       ...details,
     };
     final operation = SyncOperation(
-      operationId: uuidV4(), aggregateId: attentionId,
+      operationId: uuidV4(),
+      aggregateId: attentionId,
       commandType: SyncCommandType.updateAttention,
       payload: payload,
       dependencies: await _dependencies(attentionId),
@@ -423,14 +447,18 @@ class ClinicalOfflineRepository {
     await _outbox.commitLocalWrite(
       operation: operation,
       writeLocal: () async {
-        await (_db.update(_db.attentionsLocal)..where((t) => t.id.equals(attentionId)))
-            .write(AttentionsLocalCompanion(
-              details: Value(jsonEncode(payload)),
-              observations: Value(payload['observations'] as String?),
-              attentionDate: payload['attentionDate'] == null
-                  ? const Value.absent() : Value(_epoch(payload['attentionDate'] as String)),
-              syncState: Value(SyncAggregateState.pendingSync.value),
-            ));
+        await (_db.update(
+          _db.attentionsLocal,
+        )..where((t) => t.id.equals(attentionId))).write(
+          AttentionsLocalCompanion(
+            details: Value(jsonEncode(payload)),
+            observations: Value(payload['observations'] as String?),
+            attentionDate: payload['attentionDate'] == null
+                ? const Value.absent()
+                : Value(_epoch(payload['attentionDate'] as String)),
+            syncState: Value(SyncAggregateState.pendingSync.value),
+          ),
+        );
       },
     );
     return attentionLocalWithDoses(attentionId);
@@ -461,9 +489,13 @@ class ClinicalOfflineRepository {
     observations: row.observations,
     latitude: row.latitude,
     longitude: row.longitude,
-    completeScheme: (jsonDecode(row.details) as Map)['completeScheme'] as bool? ?? false,
-    paiwebRegistered: (jsonDecode(row.details) as Map)['paiwebRegistered'] as bool? ?? false,
-    paiwebNotRegisteredReason: (jsonDecode(row.details) as Map)['paiwebNotRegisteredReason'] as String?,
+    completeScheme:
+        (jsonDecode(row.details) as Map)['completeScheme'] as bool? ?? false,
+    paiwebRegistered:
+        (jsonDecode(row.details) as Map)['paiwebRegistered'] as bool? ?? false,
+    paiwebNotRegisteredReason:
+        (jsonDecode(row.details) as Map)['paiwebNotRegisteredReason']
+            as String?,
   );
 
   AppliedDose _toDose(AppliedDosesLocalData row) => AppliedDose(

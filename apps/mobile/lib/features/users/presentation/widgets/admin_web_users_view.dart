@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/auth/offline_access.dart';
+import '../../../../core/widgets/admin_page_header.dart';
+import '../../../auth/domain/entities/session_restore_result.dart';
 import '../../domain/entities/vaccinator.dart';
 import '../users_controller.dart';
 
@@ -31,12 +33,23 @@ class AdminWebUsersView extends StatefulWidget {
 
 class _AdminWebUsersViewState extends State<AdminWebUsersView> {
   final TextEditingController _searchController = TextEditingController();
+  final _tableScroll = ScrollController();
   String _selectedRoleFilter = 'TODOS';
   String _selectedStatusFilter = 'TODOS';
   int _currentPage = 1;
   static const int _pageSize = 10;
 
   List<Vaccinator> get _effectiveUsers => widget.controller.users;
+  bool get _canManage => widget.offline.status == SessionStatus.signedIn &&
+      widget.offline.permissions.contains('USER_MANAGE') &&
+      !widget.controller.isLoading;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _tableScroll.dispose();
+    super.dispose();
+  }
 
   List<Vaccinator> get _filteredUsers {
     final query = _searchController.text.trim().toLowerCase();
@@ -105,7 +118,7 @@ class _AdminWebUsersViewState extends State<AdminWebUsersView> {
             ),
             child: SingleChildScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 28),
+              padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 600 ? 16 : 32),
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 1400),
@@ -113,30 +126,39 @@ class _AdminWebUsersViewState extends State<AdminWebUsersView> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       // 1. Cabecera principal
-                      _buildHeader(context),
+                      _buildHeader(),
                       const SizedBox(height: 20),
 
                       // 2. Banner de estado / aviso si hay error
-                      if (widget.controller.error != null) ...[
+                      if (widget.controller.isLoading) ...[
+                        const LinearProgressIndicator(),
+                        const SizedBox(height: 20),
+                      ] else if (widget.controller.error != null) ...[
                         _buildErrorBanner(),
                         const SizedBox(height: 20),
                       ],
 
                       // 3. Fila de KPIs
-                      _buildKpisRow(
-                        totalUsers: totalUsers,
-                        activeUsers: activeUsers,
-                        nurses: nurses,
-                        assistants: assistants,
-                      ),
-                      const SizedBox(height: 24),
+                      if (!widget.controller.isLoading &&
+                          widget.controller.error == null) ...[
+                        _buildKpisRow(
+                          totalUsers: totalUsers,
+                          activeUsers: activeUsers,
+                          nurses: nurses,
+                          assistants: assistants,
+                        ),
+                        const SizedBox(height: 24),
+                      ],
 
                       // 4. Barra de búsqueda y filtros
                       _buildFilterAndSearchBar(),
                       const SizedBox(height: 20),
 
                       // 5. Tabla principal de usuarios y personal
-                      _buildUsersTableCard(context),
+                      if (allUsers.isNotEmpty ||
+                          (!widget.controller.isLoading &&
+                              widget.controller.error == null))
+                        _buildUsersTableCard(context),
                       const SizedBox(height: 32),
                     ],
                   ),
@@ -152,131 +174,28 @@ class _AdminWebUsersViewState extends State<AdminWebUsersView> {
   // ---------------------------------------------------------------------------
   // 1. Cabecera
   // ---------------------------------------------------------------------------
-  Widget _buildHeader(BuildContext context) {
-    return Wrap(
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 16,
-      runSpacing: 12,
-      children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.primarySoft,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.admin_panel_settings_rounded,
-                        size: 14,
-                        color: AppColors.primary,
-                      ),
-                      SizedBox(width: 5),
-                      Text(
-                        'ADMINISTRACIÓN DE PERSONAL',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.primary,
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                    ],
-                  ),
+  Widget _buildHeader() {
+    return AdminPageHeader(
+      institution: widget.institutionName,
+      title: 'Personal y vacunadores',
+      description:
+          'Consulta el directorio y administra los usuarios de la institución.',
+      actions: [
+        OutlinedButton.icon(
+          onPressed: widget.controller.isLoading
+              ? null
+              : () => widget.controller.loadUsers(
+                  institutionId: widget.institutionId,
                 ),
-                const SizedBox(width: 10),
-                const Text(
-                  'PAI Colombia',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.slate,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Gestión de Personal y Vacunadores',
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-                color: AppColors.ink,
-                letterSpacing: -0.5,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Control institucional de habilitación, roles y credenciales operativas · ${widget.institutionName}',
-              style: const TextStyle(
-                fontSize: 13,
-                color: AppColors.slate,
-              ),
-            ),
-          ],
+          icon: const Icon(Icons.refresh_rounded, size: 18),
+          label: const Text('Actualizar'),
+          style: OutlinedButton.styleFrom(backgroundColor: AppColors.surface),
         ),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Botón refrescar
-            OutlinedButton.icon(
-              onPressed: widget.controller.isLoading
-                  ? null
-                  : () => widget.controller.loadUsers(
-                        institutionId: widget.institutionId,
-                      ),
-              icon: widget.controller.isLoading
-                  ? const SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.refresh_rounded, size: 18),
-              label: const Text('Actualizar'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.ink,
-                side: const BorderSide(color: AppColors.border),
-                backgroundColor: AppColors.surface,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            // Botón registrar vacunador
-            FilledButton.icon(
-              onPressed: widget.controller.isLoading
-                  ? null
-                  : () => widget.onOpenCreateVaccinator(),
-              icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
-              label: const Text('Registrar Nuevo Vacunador'),
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 18,
-                  vertical: 12,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-            ),
-          ],
+        FilledButton.icon(
+          onPressed: _canManage ? widget.onOpenCreateVaccinator : null,
+          icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
+          label: const Text('Registrar vacunador'),
+          style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
         ),
       ],
     );
@@ -347,7 +266,7 @@ class _AdminWebUsersViewState extends State<AdminWebUsersView> {
                       title: 'Total Personal Registrado',
                       value: '$totalUsers',
                       subtitle: '$activeUsers activos en institución',
-                      badge: '100%',
+                      badge: 'Consultados',
                       badgeColor: AppColors.primary,
                       icon: Icons.people_alt_rounded,
                       iconColor: AppColors.primary,
@@ -356,10 +275,10 @@ class _AdminWebUsersViewState extends State<AdminWebUsersView> {
                   const SizedBox(width: 14),
                   Expanded(
                     child: _buildKpiCard(
-                      title: 'Vacunadores Habilitados',
+                      title: 'Usuarios activos',
                       value: '$activeUsers',
-                      subtitle: 'Con permiso de aplicación',
-                      badge: '${((activeUsers / (totalUsers > 0 ? totalUsers : 1)) * 100).toInt()}% operando',
+                      subtitle: 'Estado activo en el directorio',
+                      badge: '${((activeUsers / (totalUsers > 0 ? totalUsers : 1)) * 100).toInt()}% activos',
                       badgeColor: AppColors.success,
                       icon: Icons.verified_user_rounded,
                       iconColor: AppColors.success,
@@ -372,10 +291,10 @@ class _AdminWebUsersViewState extends State<AdminWebUsersView> {
                 children: [
                   Expanded(
                     child: _buildKpiCard(
-                      title: 'Enfermeros(as) Jefes',
+                      title: 'Profesionales de enfermería',
                       value: '$nurses',
-                      subtitle: 'Supervisores de cadena PAI',
-                      badge: 'Rethus',
+                      subtitle: 'Profesión registrada',
+                      badge: 'Directorio',
                       badgeColor: Colors.indigo,
                       icon: Icons.medical_services_rounded,
                       iconColor: Colors.indigo,
@@ -384,10 +303,10 @@ class _AdminWebUsersViewState extends State<AdminWebUsersView> {
                   const SizedBox(width: 14),
                   Expanded(
                     child: _buildKpiCard(
-                      title: 'Auxiliares de Vacunación',
+                      title: 'Auxiliares de enfermería',
                       value: '$assistants',
-                      subtitle: 'Puntos fijos y brigadas',
-                      badge: 'Operativos',
+                      subtitle: 'Profesión registrada',
+                      badge: 'Directorio',
                       badgeColor: const Color(0xFF00B4D8),
                       icon: Icons.badge_rounded,
                       iconColor: const Color(0xFF00B4D8),
@@ -415,9 +334,9 @@ class _AdminWebUsersViewState extends State<AdminWebUsersView> {
             const SizedBox(width: 16),
             Expanded(
               child: _buildKpiCard(
-                title: 'Vacunadores Habilitados',
+                title: 'Usuarios activos',
                 value: '$activeUsers',
-                subtitle: 'Con permiso de aplicación',
+                subtitle: 'Estado activo en el directorio',
                 badge: '${((activeUsers / (totalUsers > 0 ? totalUsers : 1)) * 100).toInt()}% activos',
                 badgeColor: AppColors.success,
                 icon: Icons.verified_user_rounded,
@@ -427,10 +346,10 @@ class _AdminWebUsersViewState extends State<AdminWebUsersView> {
             const SizedBox(width: 16),
             Expanded(
               child: _buildKpiCard(
-                title: 'Enfermeros(as) Jefes',
+                title: 'Profesionales de enfermería',
                 value: '$nurses',
-                subtitle: 'Supervisores y custodia',
-                badge: 'Rethus',
+                subtitle: 'Profesión registrada',
+                badge: 'Directorio',
                 badgeColor: Colors.indigo,
                 icon: Icons.medical_services_rounded,
                 iconColor: Colors.indigo,
@@ -439,10 +358,10 @@ class _AdminWebUsersViewState extends State<AdminWebUsersView> {
             const SizedBox(width: 16),
             Expanded(
               child: _buildKpiCard(
-                title: 'Auxiliares de Vacunación',
+                title: 'Auxiliares de enfermería',
                 value: '$assistants',
-                subtitle: 'Atención intramural y brigada',
-                badge: 'Operativos',
+                subtitle: 'Profesión registrada',
+                badge: 'Directorio',
                 badgeColor: const Color(0xFF00B4D8),
                 icon: Icons.badge_rounded,
                 iconColor: const Color(0xFF00B4D8),
@@ -469,19 +388,14 @@ class _AdminWebUsersViewState extends State<AdminWebUsersView> {
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.border),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Container(
                 width: 38,
@@ -532,7 +446,7 @@ class _AdminWebUsersViewState extends State<AdminWebUsersView> {
           Text(
             subtitle,
             style: const TextStyle(
-              fontSize: 11,
+              fontSize: 13,
               color: AppColors.slate,
             ),
           ),
@@ -607,12 +521,13 @@ class _AdminWebUsersViewState extends State<AdminWebUsersView> {
           ),
 
           // Filtros por Rol y Estado
-          Row(
-            mainAxisSize: MainAxisSize.min,
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
             children: [
               // Filtro por Rol
               Container(
-                height: 40,
+                height: 52,
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 decoration: BoxDecoration(
                   color: AppColors.background,
@@ -661,7 +576,7 @@ class _AdminWebUsersViewState extends State<AdminWebUsersView> {
 
               // Filtro por Estado
               Container(
-                height: 40,
+                height: 52,
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 decoration: BoxDecoration(
                   color: AppColors.background,
@@ -739,16 +654,16 @@ class _AdminWebUsersViewState extends State<AdminWebUsersView> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Contenido de la tabla (Encabezado y Filas) con scroll horizontal defensivo
-          LayoutBuilder(
+          if (filtered.isEmpty)
+            _buildEmptyUsersState()
+          else
+            LayoutBuilder(
             builder: (context, constraints) {
               const minTableWidth = 920.0;
               final tableContent = Column(
                 children: [
                   _buildTableHeader(),
-                  if (filtered.isEmpty)
-                    _buildEmptyUsersState()
-                  else
-                    ListView.separated(
+                  ListView.separated(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
                       itemCount: paged.length,
@@ -766,8 +681,10 @@ class _AdminWebUsersViewState extends State<AdminWebUsersView> {
 
               if (constraints.maxWidth < minTableWidth) {
                 return Scrollbar(
+                  controller: _tableScroll,
                   thumbVisibility: true,
                   child: SingleChildScrollView(
+                    controller: _tableScroll,
                     scrollDirection: Axis.horizontal,
                     child: SizedBox(
                       width: minTableWidth,
@@ -799,8 +716,10 @@ class _AdminWebUsersViewState extends State<AdminWebUsersView> {
                       : 'Mostrando ${(currentPage - 1) * _pageSize + 1}–${((currentPage - 1) * _pageSize + paged.length)} de ${filtered.length} usuarios (${_effectiveUsers.length} en total)',
                   style: const TextStyle(fontSize: 12, color: AppColors.slate),
                 ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
+                 Wrap(
+                   spacing: 8,
+                   runSpacing: 8,
+                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     OutlinedButton(
                       onPressed: currentPage > 1
@@ -1012,7 +931,7 @@ class _AdminWebUsersViewState extends State<AdminWebUsersView> {
     final rethusText = user.professionalRegistrationNumber != null &&
             user.professionalRegistrationNumber!.isNotEmpty
         ? user.professionalRegistrationNumber!
-        : 'Habilitación General';
+        : 'Registro no informado';
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
@@ -1247,10 +1166,9 @@ class _AdminWebUsersViewState extends State<AdminWebUsersView> {
             flex: 2,
             child: Align(
               alignment: Alignment.centerRight,
-              child: SizedBox(
-                width: 88,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+               child: Wrap(
+                   spacing: 4,
+                   alignment: WrapAlignment.end,
                   children: [
                     // Ver detalle
                     Tooltip(
@@ -1269,7 +1187,6 @@ class _AdminWebUsersViewState extends State<AdminWebUsersView> {
                         onPressed: () => _showUserDetailsDialog(context, user),
                       ),
                     ),
-                    const SizedBox(width: 4),
                     // Editar rol / estado
                     Tooltip(
                       message: 'Modificar roles o estado',
@@ -1284,12 +1201,11 @@ class _AdminWebUsersViewState extends State<AdminWebUsersView> {
                           size: 18,
                           color: AppColors.primary,
                         ),
-                        onPressed: () => widget.onOpenEditUser(user),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+                         onPressed: _canManage ? () => widget.onOpenEditUser(user) : null,
+                       ),
+                     ),
+                   ],
+               ),
             ),
           ),
         ],

@@ -44,6 +44,15 @@ public class ProcessedOperationsService implements ProcessedOperationsPort {
   }
 
   @Override
+  public void validateActor(String operationId, UUID actorId) {
+    var actors = jdbc.query("SELECT actor_id FROM app.audit_events WHERE client_operation_id = ?",
+        (rs, n) -> rs.getObject(1, UUID.class), parse(operationId));
+    if (actors.isEmpty() || actors.stream().anyMatch(actor -> !actor.equals(actorId))) {
+      throw new IllegalArgumentException("operationId no pertenece al actor actual.");
+    }
+  }
+
+  @Override
   public void validateIdentity(String operationId, String commandType, UUID aggregateId,
       UUID institutionId) {
     var row = repository.findById(parse(operationId)).orElseThrow();

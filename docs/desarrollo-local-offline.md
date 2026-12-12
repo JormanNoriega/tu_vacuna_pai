@@ -24,8 +24,54 @@ inventario puede consultar las declaraciones sincronizadas que siguen sin
 conciliar; las declaraciones aún locales no aparecen en esa lista. La pantalla
 es de consulta y no permite resolver manualmente coincidencias ambiguas.
 
-La migración `V40__clinical_provisional_lots.sql` y la concurrencia PostgreSQL
-deben validarse en una base local aislada antes de cualquier despliegue clínico.
+## Validación del backend y conciliación manual
+
+Desde `services/api`, con el JDK configurado en `JAVA_HOME`:
+
+```powershell
+.\mvnw.cmd -Ppostgres-local test
+```
+
+El perfil levanta PostgreSQL efímero en `127.0.0.1`, aplica y valida V1–V41
+y apaga la instancia al terminar. No carga la configuración de Spring ni
+credenciales externas; no requiere Docker. Simula únicamente el contrato mínimo
+de Auth necesario para las migraciones, no una instalación completa de Supabase.
+
+La cobertura PostgreSQL verifica concurrencia de declaraciones y lotes,
+reintentos de conciliación, permisos y alcance institucional, rollback,
+inmutabilidad de decisiones, identidad de actor en replays y protección de
+dosis existentes frente a IDs reutilizados. También comprueba que una dosis
+persistida puede anularse conservando su evidencia original.
+
+El backend ofrece:
+
+```text
+PUT /api/v1/institutions/{institutionId}/inventory/clinical-lots/{declarationId}/resolution
+{"operationId":"UUID","lotId":"UUID","reason":"Motivo de la decisión"}
+```
+
+Requiere `INVENTORY_WRITE` y alcance institucional. Exige la misma vacuna y
+número de lote normalizado; permite conciliar discrepancias de fabricante o
+vencimiento con motivo explícito. Conserva la declaración original y registra
+actor, fecha y decisión inmutable, sin modificar dosis, saldos ni movimientos.
+La interfaz de resolución manual todavía está pendiente.
+
+### Verificación del 7 de diciembre de 2026
+
+- Backend: suite completa con perfil PostgreSQL, sin fallos (480 casos, 7 omitidos).
+- Flutter: 329 pruebas aprobadas y 2 omitidas. Análisis: solo el aviso previo
+  `use_null_aware_elements` en `custody_workflow_page.dart`.
+- V40 y V41 aplicadas mediante MCP al proyecto `jfxkrznzhfvecaaixkjv`, coincidente
+  con los entornos locales. Se registraron sus checksums en
+  `app.flyway_schema_history`: `1753728289` y `-376231149`.
+- Verificados RLS, ausencia de acceso para `anon`/`authenticated` y trigger de
+  inmutabilidad. Los chequeos de seguridad, rendimiento y salud no añadieron
+  advertencias. Persisten las previas de
+  [contraseñas filtradas](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection)
+  y [funciones SECURITY DEFINER accesibles](https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable)
+  (`is_app_super_admin`, `is_permission_granted`).
+- La aplicación de esquema no despliega el binario Spring ni la app Flutter.
+  Queda pendiente la comprobación clínica integral en navegador/dispositivo.
 
 ## Estado y recuperación automática de conexión
 
@@ -40,6 +86,11 @@ conservan su espera progresiva. Sin red no se envían solicitudes ni se consumen
 reintentos; la autorización offline y su ventana de vigencia siguen aplicándose.
 Estos disparadores funcionan mientras el proceso puede ejecutarse: no son un
 servicio de sincronización con la app cerrada o suspendida por el sistema.
+
+Si la sesión cambia durante una solicitud, se descarta la respuesta tardía y
+se conserva el cursor de pull. Las operaciones pueden reintentarse con sus IDs
+originales. Reutilizar un ID de dosis local con datos distintos produce un error
+y conserva la evidencia y el comando originales.
 
 Comprobación manual pendiente en dispositivo:
 

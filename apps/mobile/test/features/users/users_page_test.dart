@@ -12,13 +12,61 @@ import 'package:tu_vacuna_pai/features/users/domain/use_cases/create_vaccinator.
 import 'package:tu_vacuna_pai/features/users/domain/use_cases/list_users.dart';
 import 'package:tu_vacuna_pai/features/users/presentation/pages/users_page.dart';
 import 'package:tu_vacuna_pai/features/users/presentation/users_controller.dart';
+import 'package:tu_vacuna_pai/features/users/presentation/widgets/admin_web_users_view.dart';
 
 import '../admin/fake_admin_repository.dart';
+import 'fake_users_repository.dart';
 
 void main() {
   const online = OfflineAccess(
     status: SessionStatus.signedIn,
     permissions: ['USER_MANAGE'],
+  );
+
+  testWidgets(
+    'el directorio conserva acciones y scroll con una ventana estrecha',
+    (tester) async {
+      tester.view.physicalSize = const Size(900, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final repository = FakeUsersRepository()
+        ..users.add(
+          const Vaccinator(
+            id: 'u-1',
+            email: 'ana@example.test',
+            fullName: 'Ana María Pérez',
+            institutionId: 'inst-1',
+            roles: ['VACCINATOR'],
+            status: 'ACTIVE',
+          ),
+        );
+      final controller = UsersController(
+        sessionManager: FakeSessionManager('token'),
+        createVaccinator: CreateVaccinator(repository),
+        listUsers: ListUsers(repository),
+        updateUser: UpdateUser(repository),
+      );
+      addTearDown(controller.dispose);
+      await controller.loadUsers(institutionId: 'inst-1');
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AdminWebUsersView(
+            controller: controller,
+            institutionId: 'inst-1',
+            institutionName: 'Centro de salud',
+            offline: online,
+            onOpenCreateVaccinator: () async {},
+            onOpenEditUser: (_) async {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final scrollbar = tester.widget<Scrollbar>(find.byType(Scrollbar).first);
+      expect(scrollbar.controller!.position.maxScrollExtent, greaterThan(0));
+      expect(find.byTooltip('Modificar roles o estado'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
   );
 
   testWidgets(

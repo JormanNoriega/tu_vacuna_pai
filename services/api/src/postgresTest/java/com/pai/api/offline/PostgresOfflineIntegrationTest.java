@@ -240,8 +240,12 @@ class PostgresOfflineIntegrationTest {
     UUID operation = UUID.randomUUID();
     UUID aggregate = UUID.randomUUID();
     AtomicInteger bodies = new AtomicInteger();
-    var coordinator = new IdempotencyCoordinator(record -> db.update(
-        "INSERT INTO public.test_effects VALUES (?, 'AUDIT')", aggregate), processed);
+    var coordinator = new IdempotencyCoordinator(record -> {
+      db.update("INSERT INTO public.test_effects VALUES (?, 'AUDIT')", aggregate);
+      db.update("INSERT INTO app.audit_events (actor_id, institution_id, action, resource_type, "
+          + "resource_id, client_operation_id, payload) VALUES (?, ?, ?, ?, ?, ?, '{}'::jsonb)",
+          actor, institution, "DOSE_REGISTERED", "APPLIED_DOSE", aggregate, operation);
+    }, processed);
     java.util.function.Function<String, Map> execute = id -> tx.execute(s ->
         coordinator.execute(id, "TEST", Map.class,
             () -> new IdempotencyCoordinator.AuditContext(actor, institution,
@@ -255,6 +259,9 @@ class PostgresOfflineIntegrationTest {
         () -> execute.apply(" " + operation.toString().toUpperCase(Locale.ROOT) + " "));
     assertThat(results.get(0)).isEqualTo(results.get(1));
     assertThat(bodies.get()).isEqualTo(1);
+    assertThatThrownBy(() -> tx.executeWithoutResult(s ->
+        processed.validateActor(operation.toString(), UUID.randomUUID())))
+        .isInstanceOf(IllegalArgumentException.class);
     assertThat(db.queryForObject("SELECT count(*) FROM app.processed_operations WHERE operation_id = ?",
         Integer.class, operation)).isEqualTo(1);
     assertThatThrownBy(() -> tx.executeWithoutResult(s -> processed.validateReplay(
@@ -272,5 +279,77 @@ class PostgresOfflineIntegrationTest {
       var two = executor.submit(() -> { barrier.await(5, TimeUnit.SECONDS); return second.call(); });
       return Arrays.asList(one.get(15, TimeUnit.SECONDS), two.get(15, TimeUnit.SECONDS));
     }
+  }
+
+  @Test
+  void duplicateDoseIdCannotOverwriteEvidenceAndPersistedDoseCanBeCancelled() {
+    UUID patient = UUID.randomUUID(), attention = UUID.randomUUID(), doseId = UUID.randomUUID();
+    db.update("INSERT INTO app.patients (id, institution_id, document_type, document_number, "
+        + "first_name, last_name, birth_date, sex) VALUES (?, ?, 'CC', ?, 'Test', 'Test', '2000-01-01', 'MALE')",
+        patient, institution, "123456789");
+    db.update("INSERT INTO app.attentions (id, patient_id, professional_id, institution_id, attention_date) "
+        + "VALUES (?, ?, ?, ?, now())", attention, patient, actor, institution);
+    var repositories = new JpaRepositoryFactory(SharedEntityManagerCreator.createSharedEntityManager(emf));
+    var doses = repositories.getRepository(com.pai.api.attentions.repository.AppliedDoseRepository.class);
+    java.util.function.Function<String, com.pai.api.attentions.entity.AppliedDoseEntity> build = lot ->
+        com.pai.api.attentions.entity.AppliedDoseEntity.builder().id(doseId).attentionId(attention)
+            .vaccine(vaccine, "Original", "TEST", 1).dose(null, "Primera", "1").lot(null, lot).build();
+    tx.executeWithoutResult(s -> doses.saveAndFlush(build.apply("ORIGINAL")));
+    assertThatThrownBy(() -> tx.executeWithoutResult(s -> doses.saveAndFlush(build.apply("CHANGED"))))
+        .isInstanceOf(org.hibernate.exception.ConstraintViolationException.class);
+    tx.executeWithoutResult(s -> {
+      var persisted = doses.findById(doseId).orElseThrow();
+      assertThat(persisted.isNew()).isFalse();
+      assertThat(persisted.getLotNumber()).isEqualTo("ORIGINAL");
+      persisted.cancel("Corrección documentada", actor, Instant.now());
+      doses.saveAndFlush(persisted);
+    });
+    assertThat(db.queryForObject("SELECT status FROM app.applied_doses WHERE id = ?", String.class, doseId))
+        .isEqualTo("CANCELLED");
+    assertThat(db.queryForObject("SELECT lot_number FROM app.applied_doses WHERE id = ?", String.class, doseId))
+        .isEqualTo("ORIGINAL");
+  }
+
+  @Test
+  void manualResolutionDeniesUnauthorizedActorBeforeWriting() {
+    UUID declaration = UUID.randomUUID();
+    declare(declaration);
+    UUID lot = createLot("Other");
+    when(guard.require(actor, "INVENTORY_WRITE"))
+        .thenThrow(new org.springframework.security.access.AccessDeniedException("Denied"));
+    assertThatThrownBy(() -> tx.execute(s -> resolution.resolve(actor, institution, declaration,
+        UUID.randomUUID(), lot, "Revisión"))).isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+    assertThat(resolved(declaration)).isNull();
+    noStockChanges();
+  }
+
+  @Test
+  void concurrentManualRetriesPersistOneDecision() throws Exception {
+    UUID declaration = UUID.randomUUID(), operation = UUID.randomUUID();
+    declare(declaration);
+    UUID lot = createLot("Other");
+    Callable<UUID> resolve = () -> tx.execute(s -> resolution.resolve(actor, institution, declaration,
+        operation, lot, "Verificado"));
+    assertThat(concurrently(resolve, resolve)).containsExactly(lot, lot);
+    assertThat(db.queryForObject("SELECT count(*) FROM app.clinical_lot_resolutions WHERE operation_id = ?",
+        Integer.class, operation)).isEqualTo(1);
+    noStockChanges();
+  }
+
+  @Test
+  void manualResolutionRollbackLeavesDeclarationPendingAndRetryable() {
+    UUID declaration = UUID.randomUUID(), operation = UUID.randomUUID();
+    declare(declaration);
+    UUID lot = createLot("Other");
+    assertThatThrownBy(() -> tx.executeWithoutResult(s -> {
+      resolution.resolve(actor, institution, declaration, operation, lot, "Verificado");
+      throw new IllegalStateException("Fallo posterior");
+    })).isInstanceOf(IllegalStateException.class);
+    assertThat(resolved(declaration)).isNull();
+    assertThat(db.queryForObject("SELECT count(*) FROM app.clinical_lot_resolutions WHERE operation_id = ?",
+        Integer.class, operation)).isZero();
+    assertThat(tx.<UUID>execute(s -> resolution.resolve(actor, institution, declaration,
+        operation, lot, "Verificado"))).isEqualTo(lot);
+    noStockChanges();
   }
 }

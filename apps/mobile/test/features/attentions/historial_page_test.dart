@@ -22,6 +22,7 @@ import 'package:tu_vacuna_pai/features/patients/domain/use_cases/search_patient.
 import 'package:tu_vacuna_pai/features/patients/presentation/patient_detail_controller.dart';
 import 'package:tu_vacuna_pai/features/attentions/presentation/history_controller.dart';
 import 'package:tu_vacuna_pai/features/attentions/presentation/pages/historial_page.dart';
+import 'package:tu_vacuna_pai/features/attentions/presentation/widgets/admin_web_history_view.dart';
 
 import '../admin/fake_admin_repository.dart';
 
@@ -29,6 +30,86 @@ void main() {
   const online = OfflineAccess(
     status: SessionStatus.signedIn,
     permissions: ['ATTENTION_READ', 'PATIENT_READ'],
+  );
+
+  testWidgets(
+    'las pestañas del historial administrativo caben en una ventana estrecha',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final patients = _ImmediatePatientSearchRepo([]);
+      final catalogs = _FakeCatalogRepo();
+      final attentions = ListPatientAttentions(_FakeAttentionsRepo());
+      final session = FakeSessionManager('token');
+      final history = HistoryController(
+        sessionManager: session,
+        searchPatient: SearchPatient(patients),
+        listPatientAttentions: attentions,
+        listReferenceCatalogs: ListReferenceCatalogs(catalogs),
+        api: ApiClient(
+          baseUrl: 'https://api.test',
+          httpClient: MockClient(
+            (request) async => http.Response(
+              jsonEncode({
+                'items': [
+                  {
+                    'patientName': 'Paciente de prueba',
+                    'document': 'CC 12345678',
+                    'professionalName': 'Ana Pérez',
+                    'status': 'COMPLETED',
+                    'doses': [
+                      {'vaccine': 'BCG', 'label': 'Única', 'lot': 'L-12'},
+                    ],
+                  },
+                ],
+                'hasNext': false,
+              }),
+              200,
+            ),
+          ),
+        ),
+      );
+      final details = PatientDetailController(
+        sessionManager: session,
+        getPatient: GetPatient(patients),
+        updateDemographics: UpdatePatientDemographics(patients),
+        updateContact: UpdatePatientContact(patients),
+        updateMedicalHistories: UpdatePatientMedicalHistories(patients),
+        listCountries: ListCountries(catalogs),
+        listDepartments: ListDepartments(catalogs),
+        listMunicipalities: ListMunicipalities(catalogs),
+        listPatientAttentions: attentions,
+      );
+      addTearDown(history.dispose);
+      addTearDown(details.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AdminWebHistoryView(
+            controller: history,
+            patientDetailController: details,
+            offline: online,
+            institutionId: 'inst-1',
+            institutionName: 'Centro de salud',
+            userId: 'u-1',
+            isAdmin: true,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('COMPLETADA'), findsOneWidget);
+      expect(find.text('Sincronizado'), findsNothing);
+      expect(find.text('Ana Pérez'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'L-12');
+      await tester.pumpAndSettle();
+      expect(find.text('BCG · Única · Lote L-12'), findsOneWidget);
+      await tester.tap(find.text('Expediente clínico'));
+      await tester.pumpAndSettle();
+      expect(find.text('Buscar Paciente'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
   );
 
   testWidgets(

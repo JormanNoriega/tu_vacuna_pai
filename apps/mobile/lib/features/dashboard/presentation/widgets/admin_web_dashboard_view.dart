@@ -53,7 +53,8 @@ class AdminWebDashboardView extends StatefulWidget {
 }
 
 class _AdminWebDashboardViewState extends State<AdminWebDashboardView> {
-  int _todayDoses = 0;
+  int? _todayDoses;
+  int _doseRequest = 0;
   bool _isLoadingTodayDoses = false;
 
   @override
@@ -80,13 +81,17 @@ class _AdminWebDashboardViewState extends State<AdminWebDashboardView> {
 
   Future<void> _fetchTodayDoses() async {
     if (!mounted) return;
-    setState(() => _isLoadingTodayDoses = true);
+    final request = ++_doseRequest;
+    setState(() {
+      _isLoadingTodayDoses = true;
+      _todayDoses = null;
+    });
 
     final now = DateTime.now();
     final startOfDay = DateTime(now.year, now.month, now.day, 0, 0, 0);
     final endOfDay = DateTime(now.year, now.month, now.day, 23, 59, 59);
 
-    int count = 0;
+    int? count;
     try {
       if (widget.exportReportController != null) {
         final session = await widget.exportReportController!.sessionManager
@@ -102,25 +107,11 @@ class _AdminWebDashboardViewState extends State<AdminWebDashboardView> {
               );
           count = summary.dosesCount;
         }
-      } else if (widget.historyController != null) {
-        final pageResult = await widget.historyController!.recentPage(
-          admin: true,
-          institutionId: widget.institutionId,
-          userId: '',
-          from: startOfDay,
-          to: endOfDay,
-          page: 0,
-          offline: false,
-        );
-        for (final item in (pageResult['items'] as List? ?? [])) {
-          final doses = item['doses'] as List? ?? [];
-          count += doses.length;
-        }
       }
     } catch (_) {
-      count = 0;
+      count = null;
     } finally {
-      if (mounted) {
+      if (mounted && request == _doseRequest) {
         setState(() {
           _todayDoses = count;
           _isLoadingTodayDoses = false;
@@ -174,15 +165,15 @@ class _AdminWebDashboardViewState extends State<AdminWebDashboardView> {
                       final patients =
                           widget.metricsController?.summary.patientsAttended
                               .toString() ??
-                          '0';
+                          '—';
                       final doses =
                           widget.metricsController?.summary.dosesApplied
                               .toString() ??
-                          '0';
+                          '—';
                       final pendingSync =
                           widget.syncStatusController?.pendingCount
                               .toString() ??
-                          '0';
+                          '—';
 
                       return _buildKpiRow(
                         context: context,
@@ -200,12 +191,13 @@ class _AdminWebDashboardViewState extends State<AdminWebDashboardView> {
                     animation: listenable,
                     builder: (context, _) {
                       final appliedDosesCount =
-                          widget.metricsController?.summary.dosesApplied ?? 0;
+                           widget.metricsController?.summary.dosesApplied;
 
                       final users = widget.usersController?.users ?? const [];
-                      final activeVaccinators = users.isNotEmpty
-                          ? users.where((u) => u.isActive).length
-                          : 0;
+                       final activeVaccinators = widget.usersController == null ||
+                               widget.usersController!.error != null
+                           ? null
+                           : users.where((u) => u.isActive).length;
                       final isUsersLoading =
                           widget.usersController?.isLoading ?? false;
 

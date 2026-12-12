@@ -2,17 +2,17 @@
 name: Tu Vacuna PAI
 description: Registro y consulta de vacunacion para equipos de salud en campo
 colors:
-  primary: "#135BEC"
+  primary: "#0037B0"
   background-light: "#FFFFFF"
-  background-medium: "#F8F9FA"
+  background-medium: "#EFF4FF"
   background-dark: "#101622"
   card: "#FFFFFF"
   text-primary: "#111318"
   text-secondary: "#616F89"
   text-hint: "#9CA3AF"
-  border: "#DBDFE6"
+  border: "#C4C5D7"
   input-background: "#FAFAFA"
-  success: "#10B981"
+  success: "#006A63"
   error: "#EF4444"
   warning: "#F59E0B"
 typography:
@@ -47,6 +47,22 @@ components:
 ---
 
 # Design System: Tu Vacuna PAI
+
+## Administración de escritorio — dirección vigente
+
+La referencia aprobada es Stitch: lienzo azul claro `#EFF4FF`, superficies
+blancas, azul de acción `#0037B0`, verde azulado `#006A63` y bordes `#C4C5D7`.
+Esta sección prevalece sobre las observaciones históricas de la app anterior.
+
+- Modo Operate: datos legibles, búsqueda visible y acciones junto al registro.
+- Menú lateral con etiquetas visibles por defecto y contracción explícita.
+- Catálogo en tabla horizontal desplazable con cabecera diferenciada.
+- En anchos compactos se conserva la navegación móvil y los formularios
+  operativos compartidos; estar embebido no obliga a usar la vista de escritorio.
+- Los datos no consultados se muestran como no disponibles, nunca como cero.
+- No se muestran metas, porcentajes, turnos o atributos clínicos sin una fuente.
+- Los cambios de estado visibles dependen del controlador, no de simulaciones
+  en memoria de la vista.
 
 ## Overview
 

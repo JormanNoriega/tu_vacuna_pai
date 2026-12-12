@@ -26,24 +26,24 @@ void main() {
     );
 
     final sidebar = find.byType(AdminWebSidebar);
-    expect(tester.getSize(sidebar).width, 72);
+    expect(tester.getSize(sidebar).width, 270);
 
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: const Offset(20, 100));
-    await tester.pumpAndSettle();
-    expect(tester.getSize(sidebar).width, 72);
-
-    await tester.tap(find.byTooltip('Expandir menú'));
-    await tester.pumpAndSettle();
-    expect(tester.getSize(sidebar).width, 270);
-
-    await mouse.moveTo(const Offset(500, 100));
     await tester.pumpAndSettle();
     expect(tester.getSize(sidebar).width, 270);
 
     await tester.tap(find.byTooltip('Contraer menú'));
     await tester.pumpAndSettle();
     expect(tester.getSize(sidebar).width, 72);
+
+    await mouse.moveTo(const Offset(500, 100));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(sidebar).width, 72);
+
+    await tester.tap(find.byTooltip('Expandir menú'));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(sidebar).width, 270);
     await mouse.removePointer();
   });
 
@@ -72,8 +72,6 @@ void main() {
       ),
     );
 
-    await tester.tap(find.byTooltip('Expandir menú'));
-    await tester.pumpAndSettle();
     await tester.tap(find.text('Inventario'));
     await tester.pumpAndSettle();
     expect(selected, 'inventario');

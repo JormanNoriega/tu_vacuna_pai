@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:tu_vacuna_pai/core/network/api_client.dart';
+import 'package:tu_vacuna_pai/core/auth/session_manager.dart';
 import 'package:tu_vacuna_pai/core/storage/app_database.dart';
 import 'package:tu_vacuna_pai/core/synchronization/sync_engine.dart';
 import 'package:tu_vacuna_pai/core/synchronization/sync_operation.dart';
@@ -12,6 +13,15 @@ import 'package:tu_vacuna_pai/core/synchronization/sync_outbox.dart';
 import 'package:tu_vacuna_pai/core/synchronization/sync_status.dart';
 
 import '../../features/admin/fake_admin_repository.dart';
+
+class _ChangingSession extends FakeSessionManager {
+  _ChangingSession() : super('token-123');
+  bool signedOut = false;
+
+  @override
+  Future<SessionData?> loadSession() =>
+      signedOut ? Future.value(null) : super.loadSession();
+}
 
 void main() {
   late AppDatabase db;
@@ -54,6 +64,30 @@ void main() {
       'sex': 'FEMALE',
     },
   );
+
+  test('descarta pull tardío después de cerrar sesión y conserva cursor', () async {
+    final session = _ChangingSession();
+    final engine = SyncEngine(
+      apiClient: ApiClient(
+        baseUrl: 'http://api.test',
+        httpClient: MockClient((request) async {
+          session.signedOut = true;
+          return http.Response(jsonEncode({
+            'operations': [patientOperation.toJson()],
+            'nextCursor': '10|',
+          }), 200);
+        }),
+      ),
+      outbox: outbox,
+      database: db,
+      sessionManager: session,
+    );
+    final outcome = await engine.syncOnce();
+    expect(outcome.sessionRequired, isTrue);
+    expect(await db.patientLocalById(patientOperation.aggregateId), isNull);
+    expect(await db.syncMetadataValue('last_pull_cursor'), isNull);
+    engine.dispose();
+  });
 
   test('marca completed y synced al recibir accepted', () async {
     await db.upsertPatientLocal(

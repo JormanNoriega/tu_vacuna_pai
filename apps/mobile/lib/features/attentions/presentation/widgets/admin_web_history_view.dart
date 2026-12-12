@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../../../app/theme/app_theme.dart';
+import '../../../../app/widgets/clinical_components.dart';
 import '../../../../core/auth/offline_access.dart';
 import '../../../../core/presentation/widgets/app_snackbar.dart';
 import '../../../../core/utils/document_input.dart';
+import '../../../../core/widgets/admin_page_header.dart';
 import '../../../auth/domain/entities/session_restore_result.dart';
 import '../../../patients/domain/entities/patient.dart';
 import '../../../patients/presentation/pages/patient_detail_page.dart';
@@ -61,11 +63,12 @@ class _AdminWebHistoryViewState extends State<AdminWebHistoryView> {
 
   // Filtros de la pestaña de Registro General
   final TextEditingController _searchFilterController = TextEditingController();
+  final _tableScroll = ScrollController();
   String _selectedVaccineFilter = 'TODAS';
-  String _selectedModalityFilter = 'TODAS';
   late DateTimeRange _dateRange;
   int _currentPage = 0;
   bool _isLoadingGeneral = false;
+  String? _generalError;
   List<Map<String, dynamic>> _realItems = [];
   bool _hasNextReal = false;
 
@@ -135,6 +138,7 @@ class _AdminWebHistoryViewState extends State<AdminWebHistoryView> {
 
   @override
   void dispose() {
+    _tableScroll.dispose();
     _searchFilterController.dispose();
     _docNumberController.dispose();
     super.dispose();
@@ -143,6 +147,7 @@ class _AdminWebHistoryViewState extends State<AdminWebHistoryView> {
   Future<void> _loadGeneralHistory(int page) async {
     setState(() {
       _isLoadingGeneral = true;
+      _generalError = null;
       _currentPage = page;
     });
 
@@ -169,7 +174,13 @@ class _AdminWebHistoryViewState extends State<AdminWebHistoryView> {
         _hasNextReal = result['hasNext'] == true;
       });
     } catch (_) {
-      // Si falla o no hay conexión, usamos simulación
+      if (mounted) {
+        setState(() {
+          _generalError = 'No se pudieron consultar las atenciones.';
+          _realItems = [];
+          _hasNextReal = false;
+        });
+      }
     } finally {
       if (mounted) setState(() => _isLoadingGeneral = false);
     }
@@ -197,7 +208,12 @@ class _AdminWebHistoryViewState extends State<AdminWebHistoryView> {
       return;
     }
 
-    setState(() => _isSearchingPatient = true);
+    if (_isSearchingPatient) return;
+    setState(() {
+      _isSearchingPatient = true;
+      _activePatient = null;
+      _activePatientDoses = [];
+    });
 
     try {
       await widget.controller.loadHistory(
@@ -205,6 +221,10 @@ class _AdminWebHistoryViewState extends State<AdminWebHistoryView> {
         documentNumber: docNumber,
       );
       if (!mounted) return;
+      if (widget.controller.error != null) {
+        AppSnackbar.error(context, widget.controller.error!);
+        return;
+      }
 
       if (widget.controller.patient != null) {
         setState(() {
@@ -217,9 +237,9 @@ class _AdminWebHistoryViewState extends State<AdminWebHistoryView> {
               'vaccine': d.vaccineNameSnapshot,
               'dose': d.doseLabelSnapshot,
               'lot': d.lotNumber ?? 'Lote N/A',
-              'institution': widget.institutionName,
-              'vaccinator': 'Vacunador asignado',
-              'via': 'Intramuscular',
+              'institution': 'Institución no informada',
+              'vaccinator': 'Vacunador no informado',
+              'via': 'No informada',
             });
           }).toList();
         });
@@ -266,7 +286,7 @@ class _AdminWebHistoryViewState extends State<AdminWebHistoryView> {
       backgroundColor: AppColors.background,
       body: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 26),
+        padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 600 ? 16 : 32),
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1400),
@@ -275,12 +295,14 @@ class _AdminWebHistoryViewState extends State<AdminWebHistoryView> {
               children: [
                 _buildHeader(),
                 const SizedBox(height: 20),
-                if (_activeTab != _HistoryWebTab.reportes) ...[
+                _buildTabBar(),
+                const SizedBox(height: 22),
+                if (_activeTab == _HistoryWebTab.registroGeneral &&
+                    _realItems.isNotEmpty && !_isLoadingGeneral &&
+                    _generalError == null) ...[
                   _buildKpisBar(),
                   const SizedBox(height: 22),
                 ],
-                _buildTabBar(),
-                const SizedBox(height: 22),
                 switch (_activeTab) {
                   _HistoryWebTab.registroGeneral => _buildGeneralHistoryTab(),
                   _HistoryWebTab.expediente => _buildClinicalRecordTab(),
@@ -304,118 +326,27 @@ class _AdminWebHistoryViewState extends State<AdminWebHistoryView> {
   // 1. Header Superior
   // ===========================================================================
   Widget _buildHeader() {
-    return Container(
-      padding: const EdgeInsets.all(22),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 16,
-        runSpacing: 14,
-        children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppColors.primarySoft,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(
-                  Icons.history_edu_rounded,
-                  color: AppColors.primary,
-                  size: 28,
-                ),
-              ),
-              const SizedBox(width: 16),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 580),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Wrap(
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 12,
-                      runSpacing: 6,
-                      children: [
-                        const Text(
-                          'Historial Clínico y Registro PAI',
-                          style: TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.ink,
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: AppColors.primarySoft,
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
-                          ),
-                          child: Text(
-                            widget.institutionName,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.primary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'Trazabilidad integral de atenciones, carnet digital de vacunación y consolidados epidemiológicos',
-                      style: TextStyle(fontSize: 13, color: AppColors.slate),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          Wrap(
-            spacing: 12,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              OutlinedButton.icon(
-                onPressed: () => setState(() => _activeTab = _HistoryWebTab.reportes),
-                icon: const Icon(Icons.file_download_outlined, size: 18),
-                label: const Text('Exportar Reporte PAI'),
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                ),
-              ),
-              FilledButton.icon(
-                onPressed: () {
-                  _loadGeneralHistory(_currentPage);
-                  AppSnackbar.info(context, 'Registros actualizados.');
-                },
-                icon: const Icon(Icons.refresh_rounded, size: 18),
-                label: const Text('Actualizar'),
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+    return AdminPageHeader(
+      institution: widget.institutionName,
+      title: 'Pacientes e historial',
+      description:
+          'Consulta atenciones, abre el expediente de un paciente o exporta registros.',
+      actions: [
+        OutlinedButton.icon(
+          onPressed: () => setState(() => _activeTab = _HistoryWebTab.reportes),
+          icon: const Icon(Icons.file_download_outlined, size: 18),
+          label: const Text('Exportar reporte'),
+          style: OutlinedButton.styleFrom(backgroundColor: AppColors.surface),
+        ),
+        FilledButton.icon(
+          onPressed: _isLoadingGeneral
+              ? null
+              : () => _loadGeneralHistory(_currentPage),
+          icon: const Icon(Icons.refresh_rounded, size: 18),
+          label: const Text('Actualizar'),
+          style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
+        ),
+      ],
     );
   }
 
@@ -441,31 +372,24 @@ class _AdminWebHistoryViewState extends State<AdminWebHistoryView> {
     final cards = [
       _buildKpiCard(
         title: 'Dosis Aplicadas',
-        value: '$totalDoses dosis',
-        subtitle: 'En el período actual',
+        value: '$totalDoses',
+        subtitle: 'En esta página',
         icon: Icons.vaccines_rounded,
         color: AppColors.primary,
       ),
       _buildKpiCard(
-        title: 'Pacientes Atendidos',
-        value: '${_realItems.length} registros',
-        subtitle: 'Esquemas activos PAI',
+        title: 'Atenciones consultadas',
+        value: '${_realItems.length}',
+        subtitle: 'En esta página',
         icon: Icons.people_alt_rounded,
         color: Colors.indigo,
       ),
       _buildKpiCard(
         title: 'Biológicos Aplicados',
-        value: '${uniqueVaccines.length} antígenos',
-        subtitle: 'En depósito y brigadas',
+        value: '${uniqueVaccines.length}',
+        subtitle: 'En esta página',
         icon: Icons.medication_liquid_rounded,
         color: AppColors.success,
-      ),
-      _buildKpiCard(
-        title: 'Oportunidad PAI',
-        value: _realItems.isNotEmpty ? '100%' : 'N/A',
-        subtitle: 'Dosis según esquema',
-        icon: Icons.verified_rounded,
-        color: const Color(0xFF0D9488),
       ),
     ];
 
@@ -478,28 +402,6 @@ class _AdminWebHistoryViewState extends State<AdminWebHistoryView> {
                 if (i > 0) const SizedBox(height: 12),
                 cards[i],
               ],
-            ],
-          );
-        }
-
-        if (constraints.maxWidth < 960) {
-          return Column(
-            children: [
-              Row(
-                children: [
-                  Expanded(child: cards[0]),
-                  const SizedBox(width: 16),
-                  Expanded(child: cards[1]),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(child: cards[2]),
-                  const SizedBox(width: 16),
-                  Expanded(child: cards[3]),
-                ],
-              ),
             ],
           );
         }
@@ -588,24 +490,23 @@ class _AdminWebHistoryViewState extends State<AdminWebHistoryView> {
           bottom: BorderSide(color: AppColors.border, width: 1),
         ),
       ),
-      child: Row(
+      child: Wrap(
+        spacing: 12,
         children: [
           _buildTabItem(
             tab: _HistoryWebTab.registroGeneral,
-            label: 'Registro General de Dosis',
+            label: 'Registro de dosis',
             icon: Icons.table_chart_outlined,
             badgeCount: _realItems.length,
           ),
-          const SizedBox(width: 28),
           _buildTabItem(
             tab: _HistoryWebTab.expediente,
-            label: 'Expediente Clínico (Carnet Digital)',
+            label: 'Expediente clínico',
             icon: Icons.badge_outlined,
           ),
-          const SizedBox(width: 28),
           _buildTabItem(
             tab: _HistoryWebTab.reportes,
-            label: 'Exportación de Reportes PAI',
+            label: 'Reportes',
             icon: Icons.download_for_offline_outlined,
           ),
         ],
@@ -634,6 +535,7 @@ class _AdminWebHistoryViewState extends State<AdminWebHistoryView> {
           ),
         ),
         child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
               icon,
@@ -733,9 +635,11 @@ class _AdminWebHistoryViewState extends State<AdminWebHistoryView> {
                     children: [
                       const Icon(Icons.calendar_today_rounded, size: 16, color: AppColors.primary),
                       const SizedBox(width: 8),
-                      Text(
-                        '${_formatDate(_dateRange.start)} – ${_formatDate(_dateRange.end)}',
-                        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.ink),
+                      Flexible(
+                        child: Text(
+                          '${_formatDate(_dateRange.start)} – ${_formatDate(_dateRange.end)}',
+                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.ink),
+                        ),
                       ),
                       const SizedBox(width: 6),
                       const Icon(Icons.arrow_drop_down_rounded, size: 18, color: AppColors.slate),
@@ -767,25 +671,6 @@ class _AdminWebHistoryViewState extends State<AdminWebHistoryView> {
                 ),
               );
 
-              final modalityFilter = SizedBox(
-                width: isNarrow ? 160 : 180,
-                child: DropdownButtonFormField<String>(
-                  initialValue: _selectedModalityFilter,
-                  isExpanded: true,
-                  decoration: InputDecoration(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                    labelText: 'Modalidad',
-                  ),
-                  items: const [
-                    DropdownMenuItem(value: 'TODAS', child: Text('Todas', style: TextStyle(fontSize: 12))),
-                    DropdownMenuItem(value: 'Intramural', child: Text('Intramural', style: TextStyle(fontSize: 12))),
-                    DropdownMenuItem(value: 'Jornada', child: Text('Jornadas / Terreno', style: TextStyle(fontSize: 12))),
-                  ],
-                  onChanged: (val) => setState(() => _selectedModalityFilter = val ?? 'TODAS'),
-                ),
-              );
-
               if (isNarrow) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -799,7 +684,6 @@ class _AdminWebHistoryViewState extends State<AdminWebHistoryView> {
                       children: [
                         datePicker,
                         vaccineFilter,
-                        modalityFilter,
                       ],
                     ),
                   ],
@@ -813,8 +697,6 @@ class _AdminWebHistoryViewState extends State<AdminWebHistoryView> {
                   datePicker,
                   const SizedBox(width: 14),
                   vaccineFilter,
-                  const SizedBox(width: 14),
-                  modalityFilter,
                 ],
               );
             },
@@ -845,33 +727,19 @@ class _AdminWebHistoryViewState extends State<AdminWebHistoryView> {
                   children: [
                     _buildGeneralTableHeader(),
                     const Divider(height: 1, thickness: 1, color: AppColors.border),
-                    if (_isLoadingGeneral)
-                      const Padding(
-                        padding: EdgeInsets.all(48),
-                        child: Center(child: CircularProgressIndicator()),
-                      )
-                    else if (filteredItems.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.all(48),
-                        child: Center(
-                          child: Text(
-                            'No se encontraron atenciones con los filtros seleccionados.',
-                            style: TextStyle(color: AppColors.slate, fontSize: 13),
-                          ),
-                        ),
-                      )
-                    else
-                      for (var i = 0; i < filteredItems.length; i++) ...[
-                        if (i > 0) const Divider(height: 1, color: AppColors.border),
-                        _buildGeneralTableRow(filteredItems[i]),
-                      ],
+                    for (var i = 0; i < filteredItems.length; i++) ...[
+                      if (i > 0) const Divider(height: 1, color: AppColors.border),
+                      _buildGeneralTableRow(filteredItems[i]),
+                    ],
                   ],
                 );
 
                 if (constraints.maxWidth < 960) {
                   tableContent = Scrollbar(
+                    controller: _tableScroll,
                     thumbVisibility: true,
                     child: SingleChildScrollView(
+                      controller: _tableScroll,
                       scrollDirection: Axis.horizontal,
                       child: SizedBox(
                         width: 960,
@@ -884,9 +752,36 @@ class _AdminWebHistoryViewState extends State<AdminWebHistoryView> {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    tableContent,
-                    const Divider(height: 1, thickness: 1, color: AppColors.border),
-                    _buildPaginationBar(filteredItems.length),
+                    if (_isLoadingGeneral)
+                      const LinearProgressIndicator()
+                    else if (_generalError != null)
+                      Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          children: [
+                            Text(_generalError!, textAlign: TextAlign.center),
+                            TextButton(
+                              onPressed: () => _loadGeneralHistory(_currentPage),
+                              child: const Text('Reintentar'),
+                            ),
+                          ],
+                        ),
+                      )
+                    else ...[
+                      if (filteredItems.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.all(24),
+                          child: Text(
+                            'No hay atenciones en esta página con los filtros seleccionados.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: AppColors.slate),
+                          ),
+                        )
+                      else
+                        tableContent,
+                      const Divider(height: 1),
+                      _buildPaginationBar(filteredItems.length),
+                    ],
                   ],
                 );
               },
@@ -903,11 +798,13 @@ class _AdminWebHistoryViewState extends State<AdminWebHistoryView> {
       final pName = (item['patientName'] ?? '').toString().toLowerCase();
       final doc = (item['document'] ?? '').toString().toLowerCase();
       final doses = (item['doses'] as List? ?? []);
-      final vaccines = doses.map((d) => (d is Map ? d['vaccine'] : '')?.toString().toLowerCase()).join(' ');
+      final matchesDose = doses.whereType<Map>().any((dose) =>
+          (dose['vaccine']?.toString().toLowerCase().contains(query) ?? false) ||
+          (dose['lot']?.toString().toLowerCase().contains(query) ?? false));
 
       // Filtro de texto
       if (query.isNotEmpty) {
-        if (!pName.contains(query) && !doc.contains(query) && !vaccines.contains(query)) {
+        if (!pName.contains(query) && !doc.contains(query) && !matchesDose) {
           return false;
         }
       }
@@ -919,14 +816,6 @@ class _AdminWebHistoryViewState extends State<AdminWebHistoryView> {
           return vName.toLowerCase().contains(_selectedVaccineFilter.toLowerCase());
         });
         if (!match) return false;
-      }
-
-      // Filtro de modalidad
-      if (_selectedModalityFilter != 'TODAS') {
-        final mod = (item['modality'] ?? '').toString().toLowerCase();
-        if (!mod.contains(_selectedModalityFilter.toLowerCase())) {
-          return false;
-        }
       }
 
       return true;
@@ -947,8 +836,6 @@ class _AdminWebHistoryViewState extends State<AdminWebHistoryView> {
           SizedBox(width: 14),
           Expanded(flex: 2, child: Center(child: Text('Vacunador Responsable', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5, color: AppColors.ink)))),
           SizedBox(width: 12),
-          SizedBox(width: 130, child: Center(child: Text('Modalidad', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5, color: AppColors.ink)))),
-          SizedBox(width: 12),
           SizedBox(width: 120, child: Center(child: Text('Estado', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5, color: AppColors.ink)))),
           SizedBox(width: 14),
           SizedBox(width: 80, child: Center(child: Text('Acciones', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5, color: AppColors.ink)))),
@@ -959,22 +846,20 @@ class _AdminWebHistoryViewState extends State<AdminWebHistoryView> {
 
   Widget _buildGeneralTableRow(Map<String, dynamic> item) {
     final rawDate = item['date']?.toString();
-    final date = DateTime.tryParse(rawDate ?? '') ?? DateTime.now();
+    final date = DateTime.tryParse(rawDate ?? '')?.toLocal();
     final patientName = item['patientName'] ?? 'Paciente';
     final document = item['document'] ?? '';
     final age = item['age'] ?? '';
     final regime = item['regime'] ?? '';
     final doses = (item['doses'] as List? ?? []);
-    final vaccinator = item['vaccinator'] ?? 'Personal de Enfermería';
-    final modality = item['modality'] ?? 'Intramural';
-    final status = item['status'] ?? 'Registrada';
+    final vaccinator = item['professionalName']?.toString() ?? '—';
     final patientId = item['patientId']?.toString();
-
-    final shortModality = modality.contains('Jornada')
-        ? 'Jornada Brigada'
-        : modality.contains('Extramural')
-            ? 'Extramural'
-            : 'Intramural';
+    final (status, tone) = switch (item['status']) {
+      'COMPLETED' => ('Completada', StatusTone.applied),
+      'CANCELLED' => ('Anulada', StatusTone.cancelled),
+      'DRAFT' => ('Borrador', StatusTone.draft),
+      _ => (item['status']?.toString() ?? 'No informado', StatusTone.neutral),
+    };
 
     return Container(
       color: Colors.white,
@@ -988,11 +873,11 @@ class _AdminWebHistoryViewState extends State<AdminWebHistoryView> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  _formatDate(date),
+                  date == null ? '—' : _formatDate(date),
                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5, color: AppColors.ink),
                 ),
                 const SizedBox(height: 2),
-                Text(
+                if (date != null) Text(
                   '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')} hrs',
                   style: const TextStyle(fontSize: 11, color: AppColors.slate),
                 ),
@@ -1049,9 +934,10 @@ class _AdminWebHistoryViewState extends State<AdminWebHistoryView> {
             child: Wrap(
               spacing: 6,
               runSpacing: 5,
-              children: doses.map((d) {
-                final vName = (d is Map ? d['vaccine'] : 'Vacuna')?.toString() ?? '';
-                final dNum = (d is Map ? d['doseNumber'] : '')?.toString() ?? '';
+              children: doses.whereType<Map>().map((d) {
+                final vaccine = d['vaccine']?.toString() ?? 'Biológico no informado';
+                final label = d['label']?.toString().trim() ?? '';
+                final lot = d['lot']?.toString().trim() ?? '';
                 return Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
                   decoration: BoxDecoration(
@@ -1060,7 +946,7 @@ class _AdminWebHistoryViewState extends State<AdminWebHistoryView> {
                     border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
                   ),
                   child: Text(
-                    '$vName ($dNum)',
+                    [vaccine, if (label.isNotEmpty) label, if (lot.isNotEmpty) 'Lote $lot'].join(' · '),
                     style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.primary),
                   ),
                 );
@@ -1083,71 +969,10 @@ class _AdminWebHistoryViewState extends State<AdminWebHistoryView> {
           ),
           const SizedBox(width: 12),
 
-          // 5. Modalidad (centrado)
-          SizedBox(
-            width: 130,
-            child: Center(
-              child: Tooltip(
-                message: modality,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
-                  decoration: BoxDecoration(
-                    color: modality.contains('Jornada') || modality.contains('Extramural')
-                        ? const Color(0xFFFEF3C7)
-                        : const Color(0xFFF1F5F9),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    shortModality,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: modality.contains('Jornada') || modality.contains('Extramural')
-                          ? const Color(0xFF92400E)
-                          : AppColors.ink,
-                    ),
-                    textAlign: TextAlign.center,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-
-          // 6. Estado (centrado y con Tooltip)
+          // Estado clínico de la atención.
           SizedBox(
             width: 120,
-            child: Center(
-              child: Tooltip(
-                message: status == 'Sincronizado PAIweb'
-                    ? 'Sincronizado con PAIweb - Ministerio de Salud'
-                    : status,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFDCFCE7),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.success.withValues(alpha: 0.3)),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.check_circle_rounded, size: 13, color: AppColors.success),
-                      SizedBox(width: 4),
-                      Text(
-                        'Sincronizado',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: Color(0xFF15803D),
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+            child: Center(child: StatusPill(label: status, tone: tone)),
           ),
           const SizedBox(width: 14),
 
@@ -1164,7 +989,7 @@ class _AdminWebHistoryViewState extends State<AdminWebHistoryView> {
                     visualDensity: VisualDensity.compact,
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                    onPressed: () {
+                    onPressed: document.toString().trim().isEmpty ? null : () {
                       final docParts = document.split(' ');
                       final type = docParts.isNotEmpty ? docParts[0] : 'CC';
                       final num = docParts.length > 1 ? docParts[1].replaceAll('.', '') : document;
@@ -1213,11 +1038,13 @@ class _AdminWebHistoryViewState extends State<AdminWebHistoryView> {
         runSpacing: 10,
         children: [
           Text(
-            'Mostrando $totalCount atenciones registradas en el período',
+            'Atenciones mostradas en esta página: $totalCount',
             style: const TextStyle(fontSize: 13, color: AppColors.slate),
           ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               OutlinedButton.icon(
                 onPressed: _currentPage > 0 ? () => _loadGeneralHistory(_currentPage - 1) : null,
@@ -1417,12 +1244,14 @@ class _AdminWebHistoryViewState extends State<AdminWebHistoryView> {
                   Icon(Icons.folder_shared_outlined, size: 56, color: AppColors.slate),
                   SizedBox(height: 14),
                   Text(
-                    'Ingresa un documento para consultar el expediente clínico.',
+                     'Busca un paciente por su documento',
+                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.ink),
                   ),
                   SizedBox(height: 4),
                   Text(
-                    'Consulta el historial nominal de dosis y carnet digital directamente desde el backend.',
+                     'Aquí aparecerán sus datos y las dosis registradas.',
+                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 12.5, color: AppColors.slate),
                   ),
                 ],
@@ -1519,7 +1348,7 @@ class _AdminWebHistoryViewState extends State<AdminWebHistoryView> {
           _buildInfoRow('Sexo Biológico', patient.sex),
           _buildInfoRow('Estado', patient.status),
           _buildInfoRow('Lugar de Nacimiento', patient.birthPlace ?? 'No registrado'),
-          _buildInfoRow('Estado Migratorio', patient.migrationStatus ?? 'Ordinario'),
+          _buildInfoRow('Estado Migratorio', patient.migrationStatus ?? 'No registrado'),
           const SizedBox(height: 24),
           OutlinedButton.icon(
             onPressed: () {

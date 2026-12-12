@@ -12,6 +12,8 @@ import java.util.UUID;
 public interface ProcessedOperationsPort {
   void lock(String operationId);
 
+  void validateActor(String operationId, UUID actorId);
+
   void validateReplay(String operationId, String commandType, UUID institutionId, Object payload);
 
   void validateIdentity(String operationId, String commandType, UUID aggregateId, UUID institutionId);

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/widgets/admin_page_header.dart';
 import '../../domain/entities/statistics_dashboard.dart';
 import '../statistics_controller.dart';
 
@@ -29,6 +30,7 @@ class _AdminWebStatisticsRealViewState
     extends State<AdminWebStatisticsRealView> {
   String _period = 'Mes actual';
   String _granularity = 'day';
+  final _chartScroll = ScrollController();
   bool _loaded = false;
 
   @override
@@ -47,10 +49,15 @@ class _AdminWebStatisticsRealViewState
       oldWidget.controller?.removeListener(_changed);
       widget.controller?.addListener(_changed);
     }
+    if (oldWidget.controller != widget.controller ||
+        oldWidget.offline != widget.offline) {
+      unawaited(_load());
+    }
   }
 
   @override
   void dispose() {
+    _chartScroll.dispose();
     widget.controller?.removeListener(_changed);
     super.dispose();
   }
@@ -66,12 +73,15 @@ class _AdminWebStatisticsRealViewState
         final start = DateTime.utc(now.year, now.month, now.day);
         return (from: start, to: start.add(const Duration(days: 1)));
       case 'Esta semana':
-        final start = DateTime.utc(now.year, now.month, now.day)
-            .subtract(Duration(days: now.weekday - 1));
+        final start = DateTime.utc(
+          now.year,
+          now.month,
+          now.day,
+        ).subtract(Duration(days: now.weekday - 1));
         return (from: start, to: start.add(const Duration(days: 7)));
-      case 'Ultimo trimestre':
+      case 'Último trimestre':
         return (
-          from: DateTime.utc(now.year, now.month - 3, 1),
+          from: DateTime.utc(now.year, now.month - 2, 1),
           to: DateTime.utc(now.year, now.month + 1, 1),
         );
       case 'Este año':
@@ -115,7 +125,9 @@ class _AdminWebStatisticsRealViewState
         onRefresh: _refresh,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(32, 28, 32, 32),
+          padding: EdgeInsets.all(
+            MediaQuery.sizeOf(context).width < 600 ? 16 : 32,
+          ),
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 1400),
@@ -125,29 +137,42 @@ class _AdminWebStatisticsRealViewState
                   _header(controller),
                   const SizedBox(height: 20),
                   _status(controller, dashboard),
-                  const SizedBox(height: 20),
-                  _kpis(dashboard),
-                  const SizedBox(height: 24),
-                  LayoutBuilder(builder: (context, constraints) {
-                    if (constraints.maxWidth < 1000) {
-                      return Column(children: [
-                        _series(dashboard),
-                        const SizedBox(height: 24),
-                        _vaccines(dashboard),
-                        const SizedBox(height: 24),
-                        _productivity(dashboard),
-                      ]);
-                    }
-                    return Column(children: [
-                      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Expanded(flex: 3, child: _series(dashboard)),
-                        const SizedBox(width: 24),
-                        Expanded(flex: 2, child: _vaccines(dashboard)),
-                      ]),
-                      const SizedBox(height: 24),
-                      _productivity(dashboard),
-                    ]);
-                  }),
+                  if (dashboard.source != 'empty') ...[
+                    const SizedBox(height: 20),
+                    _kpis(dashboard),
+                  ],
+                  if (dashboard.hasData) ...[
+                    const SizedBox(height: 24),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        if (constraints.maxWidth < 1000) {
+                          return Column(
+                            children: [
+                              _series(dashboard),
+                              const SizedBox(height: 24),
+                              _vaccines(dashboard),
+                              const SizedBox(height: 24),
+                              _productivity(dashboard),
+                            ],
+                          );
+                        }
+                        return Column(
+                          children: [
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(flex: 3, child: _series(dashboard)),
+                                const SizedBox(width: 24),
+                                Expanded(flex: 2, child: _vaccines(dashboard)),
+                              ],
+                            ),
+                            const SizedBox(height: 24),
+                            _productivity(dashboard),
+                          ],
+                        );
+                      },
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -158,53 +183,68 @@ class _AdminWebStatisticsRealViewState
   }
 
   Widget _header(StatisticsController? controller) {
-    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('ESTADISTICAS PAI', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.primary)),
-        const SizedBox(height: 8),
-        const Text('Estadisticas operativas reales', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppColors.ink)),
-        const SizedBox(height: 4),
-        Text('Dosis, pacientes y vacunadores · ${widget.institutionName}', style: const TextStyle(fontSize: 13, color: AppColors.slate)),
-      ])),
-      const SizedBox(width: 16),
-      Wrap(spacing: 10, runSpacing: 8, children: [
+    return AdminPageHeader(
+      institution: widget.institutionName,
+      title: 'Estadísticas',
+      description: 'Dosis aplicadas, pacientes y actividad del equipo.',
+      actions: [
         _periodSelector(),
         _granularitySelector(),
         IconButton.filledTonal(
           tooltip: 'Actualizar',
-          onPressed: controller == null || controller.isLoading ? null : _refresh,
+          onPressed: controller == null || controller.isLoading
+              ? null
+              : _refresh,
           icon: const Icon(Icons.refresh_rounded),
         ),
-      ]),
-    ]);
+      ],
+    );
   }
 
   Widget _periodSelector() {
     return Container(
-      height: 40,
+      height: 52,
       padding: const EdgeInsets.symmetric(horizontal: 10),
-      decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(8), border: Border.all(color: AppColors.border)),
-      child: DropdownButtonHideUnderline(child: DropdownButton<String>(
-        value: _period,
-        items: const ['Hoy', 'Esta semana', 'Mes actual', 'Ultimo trimestre', 'Este año']
-            .map((value) => DropdownMenuItem(value: value, child: Text(value))).toList(),
-        onChanged: (value) {
-          if (value == null) return;
-          setState(() => _period = value);
-          unawaited(_load());
-        },
-      )),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<String>(
+          value: _period,
+          items:
+              const [
+                    'Hoy',
+                    'Esta semana',
+                    'Mes actual',
+                    'Último trimestre',
+                    'Este año',
+                  ]
+                  .map(
+                    (value) =>
+                        DropdownMenuItem(value: value, child: Text(value)),
+                  )
+                  .toList(),
+          onChanged: (value) {
+            if (value == null) return;
+            setState(() => _period = value);
+            unawaited(_load());
+          },
+        ),
+      ),
     );
   }
 
   Widget _granularitySelector() {
     return SegmentedButton<String>(
       segments: const [
-        ButtonSegment(value: 'day', label: Text('Dias')),
+        ButtonSegment(value: 'day', label: Text('Días')),
         ButtonSegment(value: 'week', label: Text('Semanas')),
         ButtonSegment(value: 'month', label: Text('Meses')),
       ],
       selected: {_granularity},
+      showSelectedIcon: false,
       onSelectionChanged: (values) {
         setState(() => _granularity = values.first);
         unawaited(_load());
@@ -212,65 +252,177 @@ class _AdminWebStatisticsRealViewState
     );
   }
 
-  Widget _status(StatisticsController? controller, StatisticsDashboard dashboard) {
-    if (controller?.isLoading == true) return const LinearProgressIndicator(minHeight: 3);
+  Widget _status(
+    StatisticsController? controller,
+    StatisticsDashboard dashboard,
+  ) {
+    if (controller?.isLoading == true) {
+      return const LinearProgressIndicator(minHeight: 3);
+    }
     if (controller?.error != null) {
-      return _notice(Icons.cloud_off_rounded, 'Error al cargar', controller!.error!, AppColors.danger);
+      return _notice(
+        Icons.cloud_off_rounded,
+        'Error al cargar',
+        controller!.error!,
+        AppColors.danger,
+      );
+    }
+    if (dashboard.source == 'empty') {
+      return _notice(
+        Icons.bar_chart_rounded,
+        'Estadísticas no disponibles',
+        widget.offline
+            ? 'Conéctate para consultar las estadísticas de la institución.'
+            : 'No hay una consulta disponible. Intenta actualizar.',
+        AppColors.slate,
+      );
+    }
+    if (dashboard.source == 'cache' || widget.offline) {
+      return _notice(
+        Icons.offline_bolt_rounded,
+        'Última consulta disponible',
+        'Los resultados guardados pueden corresponder a otro período.',
+        AppColors.slate,
+      );
     }
     if (!dashboard.hasData) {
-      return _notice(Icons.bar_chart_rounded, 'Sin datos', 'No hay dosis registradas en el periodo seleccionado.', AppColors.slate);
-    }
-    if (dashboard.source == 'cache') {
-      return _notice(Icons.offline_bolt_rounded, 'Datos locales', 'Ultima respuesta cacheada disponible sin conexion.', AppColors.warning);
+      return _notice(
+        Icons.bar_chart_rounded,
+        'Sin datos',
+        'No hay dosis registradas en el periodo seleccionado.',
+        AppColors.slate,
+      );
     }
     final generated = dashboard.generatedAt;
     final detail = generated == null
         ? 'Datos recibidos del servidor.'
         : 'Actualizado ${generated.toLocal().toString().substring(0, 16)}.';
-    return _notice(Icons.cloud_done_rounded, 'Datos reales', detail, AppColors.success);
+    return _notice(
+      Icons.cloud_done_rounded,
+      'Consulta institucional',
+      detail,
+      AppColors.success,
+    );
   }
 
   Widget _notice(IconData icon, String title, String detail, Color color) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(color: color.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(8), border: Border.all(color: color.withValues(alpha: 0.22))),
-      child: Row(children: [
-        Icon(icon, color: color, size: 20),
-        const SizedBox(width: 10),
-        Text(title, style: TextStyle(fontWeight: FontWeight.w700, color: color)),
-        const SizedBox(width: 8),
-        Expanded(child: Text(detail, style: const TextStyle(fontSize: 12, color: AppColors.slate))),
-      ]),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: color.withValues(alpha: 0.22)),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: color, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(fontWeight: FontWeight.w700, color: color),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  detail,
+                  style: const TextStyle(fontSize: 13, color: AppColors.slate),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
   Widget _kpis(StatisticsDashboard dashboard) {
     final items = <(String, String, IconData, Color)>[
-      ('Dosis aplicadas', dashboard.dosesApplied.toString(), Icons.vaccines_rounded, AppColors.primary),
-      ('Pacientes unicos', dashboard.uniquePatients.toString(), Icons.groups_rounded, AppColors.success),
-      ('Dosis por paciente', dashboard.dosesPerPatient.toString(), Icons.analytics_rounded, Colors.indigo),
-      ('Vacunadores activos', dashboard.activeVaccinators.toString(), Icons.badge_rounded, Colors.teal),
+      (
+        'Dosis aplicadas',
+        dashboard.dosesApplied.toString(),
+        Icons.vaccines_rounded,
+        AppColors.primary,
+      ),
+      (
+        'Pacientes únicos',
+        dashboard.uniquePatients.toString(),
+        Icons.groups_rounded,
+        AppColors.success,
+      ),
+      (
+        'Dosis por paciente',
+        dashboard.dosesPerPatient.toString(),
+        Icons.analytics_rounded,
+        Colors.indigo,
+      ),
+      (
+        'Vacunadores con actividad',
+        dashboard.activeVaccinators.toString(),
+        Icons.badge_rounded,
+        Colors.teal,
+      ),
     ];
-    return LayoutBuilder(builder: (context, constraints) {
-      final columns = constraints.maxWidth >= 1100 ? 4 : constraints.maxWidth >= 620 ? 2 : 1;
-      final width = (constraints.maxWidth - (columns - 1) * 16) / columns;
-      return Wrap(spacing: 16, runSpacing: 16, children: items.map((item) {
-        return SizedBox(width: width, child: Container(
-          height: 120,
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(8), border: Border.all(color: AppColors.border)),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Icon(item.$3, color: item.$4, size: 20),
-              const SizedBox(width: 8),
-              Expanded(child: Text(item.$1, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.slate))),
-            ]),
-            const Spacer(),
-            Text(item.$2, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: AppColors.ink)),
-          ]),
-        ));
-      }).toList());
-    });
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = constraints.maxWidth >= 1100
+            ? 4
+            : constraints.maxWidth >= 336
+            ? 2
+            : 1;
+        final width = (constraints.maxWidth - (columns - 1) * 16) / columns;
+        return Wrap(
+          spacing: 16,
+          runSpacing: 16,
+          children: items.map((item) {
+            return SizedBox(
+              width: width,
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 120),
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(item.$3, color: item.$4, size: 20),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            item.$1,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.slate,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+                    Text(
+                      item.$2,
+                      style: const TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.ink,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }).toList(),
+        );
+      },
+    );
   }
 
   Widget _series(StatisticsDashboard dashboard) {
@@ -278,12 +430,12 @@ class _AdminWebStatisticsRealViewState
     final maxValue = points.isEmpty
         ? 1
         : points
-            .map((point) => point.doses)
-            .reduce((a, b) => a > b ? a : b)
-            .clamp(1, 999999999);
+              .map((point) => point.doses)
+              .reduce((a, b) => a > b ? a : b)
+              .clamp(1, 999999999);
 
     return _card(
-      'Evolucion de dosis aplicadas',
+      'Evolución de dosis aplicadas',
       'Dosis registradas por periodo',
       points.isEmpty
           ? const Center(
@@ -294,9 +446,10 @@ class _AdminWebStatisticsRealViewState
             )
           : LayoutBuilder(
               builder: (context, constraints) {
-                final chartWidth = points.length > 12
-                    ? points.length * 64.0
-                    : constraints.maxWidth;
+                final chartWidth = (points.length * 56.0).clamp(
+                  constraints.maxWidth,
+                  double.infinity,
+                );
 
                 final chart = SizedBox(
                   width: chartWidth,
@@ -305,7 +458,10 @@ class _AdminWebStatisticsRealViewState
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: points.map((point) {
                       final proportion = point.doses / maxValue;
-                      final label = _seriesLabel(point.label);
+                      final label = _seriesLabel(
+                        point.label,
+                        dashboard.granularity,
+                      );
 
                       return Expanded(
                         child: Tooltip(
@@ -316,13 +472,13 @@ class _AdminWebStatisticsRealViewState
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 SizedBox(
-                                  height: 13,
+                                  height: 24,
                                   child: Text(
                                     point.doses.toString(),
                                     maxLines: 1,
                                     textAlign: TextAlign.center,
                                     style: const TextStyle(
-                                      fontSize: 9,
+                                      fontSize: 12,
                                       height: 1,
                                       fontWeight: FontWeight.w700,
                                       color: AppColors.ink,
@@ -333,11 +489,12 @@ class _AdminWebStatisticsRealViewState
                                   child: Align(
                                     alignment: Alignment.bottomCenter,
                                     child: FractionallySizedBox(
-                                      heightFactor: proportion.clamp(0.05, 1.0),
+                                      heightFactor: proportion.clamp(0.0, 1.0),
                                       widthFactor: 0.48,
                                       child: Container(
-                                        constraints:
-                                            const BoxConstraints(maxWidth: 44),
+                                        constraints: const BoxConstraints(
+                                          maxWidth: 44,
+                                        ),
                                         decoration: const BoxDecoration(
                                           color: AppColors.primary,
                                           borderRadius: BorderRadius.vertical(
@@ -349,7 +506,7 @@ class _AdminWebStatisticsRealViewState
                                   ),
                                 ),
                                 SizedBox(
-                                  height: 17,
+                                  height: 28,
                                   child: Center(
                                     child: Text(
                                       label,
@@ -357,7 +514,7 @@ class _AdminWebStatisticsRealViewState
                                       overflow: TextOverflow.ellipsis,
                                       textAlign: TextAlign.center,
                                       style: const TextStyle(
-                                        fontSize: 9,
+                                        fontSize: 12,
                                         height: 1,
                                         color: AppColors.slate,
                                       ),
@@ -373,10 +530,15 @@ class _AdminWebStatisticsRealViewState
                   ),
                 );
 
-                if (points.length > 12) {
-                  return SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: chart,
+                if (chartWidth > constraints.maxWidth) {
+                  return Scrollbar(
+                    controller: _chartScroll,
+                    thumbVisibility: true,
+                    child: SingleChildScrollView(
+                      controller: _chartScroll,
+                      scrollDirection: Axis.horizontal,
+                      child: chart,
+                    ),
                   );
                 }
                 return chart;
@@ -385,18 +547,31 @@ class _AdminWebStatisticsRealViewState
     );
   }
 
-  String _seriesLabel(String label) {
-    if (_granularity == 'month') {
+  String _seriesLabel(String label, String granularity) {
+    if (granularity == 'month') {
       final parts = label.split('-');
       if (parts.length >= 2) {
-        const names = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+        const names = [
+          'Ene',
+          'Feb',
+          'Mar',
+          'Abr',
+          'May',
+          'Jun',
+          'Jul',
+          'Ago',
+          'Sep',
+          'Oct',
+          'Nov',
+          'Dic',
+        ];
         final month = int.tryParse(parts[1]);
         if (month != null && month >= 1 && month <= 12) {
           return names[month - 1];
         }
       }
     }
-    if (_granularity == 'week') {
+    if (granularity == 'week') {
       if (label.length >= 10) {
         return label.substring(5).replaceAll('-', '/');
       }
@@ -408,37 +583,96 @@ class _AdminWebStatisticsRealViewState
 
   Widget _vaccines(StatisticsDashboard dashboard) {
     final vaccines = dashboard.vaccineDistribution;
-    return _card('Distribucion por biologico', 'Participacion real en el periodo', vaccines.isEmpty
-        ? const Center(child: Text('Sin distribucion disponible', style: TextStyle(color: AppColors.slate)))
-        : ListView.separated(
-            itemCount: vaccines.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 12),
-            itemBuilder: (_, index) {
-              final vaccine = vaccines[index];
-              return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  Expanded(child: Text(vaccine.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
-                  Text('${vaccine.doses} · ${vaccine.percentage.toStringAsFixed(1)}%', style: const TextStyle(fontSize: 11, color: AppColors.slate)),
-                ]),
-                const SizedBox(height: 6),
-                ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: (vaccine.percentage / 100).clamp(0.0, 1.0), minHeight: 7, backgroundColor: AppColors.background, valueColor: const AlwaysStoppedAnimation(AppColors.primary))),
-              ]);
-            },
-          ));
+    return _card(
+      'Distribución por biológico',
+      'Participación en el período',
+      vaccines.isEmpty
+          ? const Center(
+              child: Text(
+                'Sin distribución disponible',
+                style: TextStyle(color: AppColors.slate),
+              ),
+            )
+          : ListView.separated(
+              itemCount: vaccines.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 12),
+              itemBuilder: (_, index) {
+                final vaccine = vaccines[index];
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            vaccine.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          '${vaccine.doses} · ${vaccine.percentage.toStringAsFixed(1)}%',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: AppColors.slate,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        value: (vaccine.percentage / 100).clamp(0.0, 1.0),
+                        minHeight: 7,
+                        backgroundColor: AppColors.background,
+                        valueColor: const AlwaysStoppedAnimation(
+                          AppColors.primary,
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+    );
   }
 
   Widget _card(String title, String subtitle, Widget child) {
     return Container(
-      height: 300,
+      height: 340,
       padding: const EdgeInsets.fromLTRB(22, 18, 22, 18),
-      decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(8), border: Border.all(color: AppColors.border)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.ink)),
-        const SizedBox(height: 2),
-        Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: AppColors.slate)),
-        const SizedBox(height: 12),
-        Expanded(child: child),
-      ]),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: AppColors.ink,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12, color: AppColors.slate),
+          ),
+          const SizedBox(height: 12),
+          Expanded(child: child),
+        ],
+      ),
     );
   }
 
@@ -446,35 +680,111 @@ class _AdminWebStatisticsRealViewState
     final rows = dashboard.vaccinatorProductivity;
     return Container(
       padding: const EdgeInsets.all(22),
-      decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(8), border: Border.all(color: AppColors.border)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Productividad por vacunador', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.ink)),
-        const SizedBox(height: 4),
-        const Text('Dosis aplicadas y pacientes unicos atendidos', style: TextStyle(fontSize: 12, color: AppColors.slate)),
-        const SizedBox(height: 16),
-        if (rows.isEmpty)
-          const Padding(padding: EdgeInsets.symmetric(vertical: 18), child: Center(child: Text('Sin actividad registrada', style: TextStyle(color: AppColors.slate))))
-        else
-          for (final row in rows)
-            Container(
-              margin: const EdgeInsets.only(bottom: 10),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(color: AppColors.background, borderRadius: BorderRadius.circular(8), border: Border.all(color: AppColors.border)),
-              child: Row(children: [
-                CircleAvatar(radius: 18, backgroundColor: AppColors.primarySoft, child: Text(_initials(row.name), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary))),
-                const SizedBox(width: 12),
-                Expanded(child: Text(row.name, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.ink))),
-                Text('${row.doses} dosis', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primary)),
-                const SizedBox(width: 16),
-                Text('${row.uniquePatients} pacientes', style: const TextStyle(fontSize: 11, color: AppColors.slate)),
-              ]),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Productividad por vacunador',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: AppColors.ink,
             ),
-      ]),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Dosis aplicadas y pacientes únicos atendidos',
+            style: TextStyle(fontSize: 12, color: AppColors.slate),
+          ),
+          const SizedBox(height: 16),
+          if (rows.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 18),
+              child: Center(
+                child: Text(
+                  'Sin actividad registrada',
+                  style: TextStyle(color: AppColors.slate),
+                ),
+              ),
+            )
+          else
+            for (final row in rows)
+              Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.background,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 18,
+                      backgroundColor: AppColors.primarySoft,
+                      child: Text(
+                        _initials(row.name),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        row.name,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.ink,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          '${row.doses} dosis',
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                        Text(
+                          '${row.uniquePatients} pacientes',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: AppColors.slate,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+        ],
+      ),
     );
   }
 
   String _initials(String name) {
-    final parts = name.trim().split(RegExp(r'\s+')).where((part) => part.isNotEmpty).take(2);
+    final parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .take(2);
     return parts.map((part) => part[0].toUpperCase()).join();
   }
 }

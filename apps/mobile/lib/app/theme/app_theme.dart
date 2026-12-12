@@ -4,28 +4,28 @@ import 'package:flutter/material.dart';
 /// acero para estructura y semanticos para estado. Un solo acento de color.
 abstract final class AppColors {
   // Marca (tinta de sello).
-  static const primary = Color(0xFF135BEC);
+  static const primary = Color(0xFF0037B0);
   static const primaryDark = Color(0xFF0B3FA8);
   static const primarySoft = Color(0xFFE8F0FE);
 
   // Superficies: lienzo, tarjeta y receso (inputs).
-  static const background = Color(0xFFF4F6FA);
+  static const background = Color(0xFFEFF4FF);
   static const surface = Color(0xFFFFFFFF);
   static const surfaceAlt = Color(0xFFF1F4F9);
 
   // Texto en cuatro niveles.
   static const ink = Color(0xFF0E1726);
   static const slate = Color(0xFF47546B);
-  static const hint = Color(0xFF94A0B4);
+  static const hint = Color(0xFF58657A);
   static const disabled = Color(0xFFB4BECF);
 
   // Bordes: separacion estandar y enfasis.
-  static const border = Color(0xFFE3E7EF);
+  static const border = Color(0xFFC4C5D7);
   static const borderStrong = Color(0xFFC9D2E0);
   static const inputBackground = Color(0xFFF1F4F9);
 
   // Semanticos.
-  static const success = Color(0xFF0E9F6E);
+  static const success = Color(0xFF006A63);
   static const successSoft = Color(0xFFE4F5EE);
   static const warning = Color(0xFFB7791F);
   static const warningSoft = Color(0xFFFBF1DF);

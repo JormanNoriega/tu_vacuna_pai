@@ -976,6 +976,53 @@ void main() {
     expect(find.text('Jornada (opcional)'), findsNothing);
   });
 
+  testWidgets('escritorio usa el formulario real y respeta permisos', (tester) async {
+    tester.view.physicalSize = const Size(1440, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = FakeInventoryController();
+    Widget page(bool canWrite) => MaterialApp(
+      home: InventoryPage(
+        controller: controller,
+        institutionId: 'i',
+        admin: true,
+        canWrite: canWrite,
+        online: true,
+      ),
+    );
+    await tester.pumpWidget(page(false));
+    await tester.pumpAndSettle();
+    expect(find.text('Nueva entrega'), findsNothing);
+    await tester.pumpWidget(page(true));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nueva entrega'));
+    await tester.pumpAndSettle();
+    expect(find.text('¿Quién recibe?'), findsOneWidget);
+    expect(controller.postedBodies, isEmpty);
+  });
+
+  testWidgets('escritorio sin conexión no consulta datos', (tester) async {
+    tester.view.physicalSize = const Size(1440, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = FakeInventoryController();
+    await tester.pumpWidget(MaterialApp(
+      home: InventoryPage(
+        controller: controller,
+        institutionId: 'i',
+        admin: true,
+        canWrite: true,
+        online: false,
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(controller.loads, 0);
+    expect(find.text('Nueva entrega'), findsNothing);
+    expect(find.textContaining('Esta función requiere conexión'), findsOneWidget);
+  });
+
   testWidgets(
     'consulta sin permiso de escritura no muestra acciones logísticas',
     (tester) async {

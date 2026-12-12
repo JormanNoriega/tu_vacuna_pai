@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../app/theme/app_theme.dart';
 import 'inventory_controller.dart';
 import 'delivery_ui.dart';
 import 'delivery_form_page.dart';
@@ -191,111 +192,140 @@ class _CampaignDetailPageState extends State<CampaignDetailPage> {
     body: SafeArea(
       child: RefreshIndicator(
         onRefresh: _load,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(24),
-          children: [
-            Text(
-              '${_campaign['name']}',
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                const Icon(Icons.place_outlined, size: 20),
-                const SizedBox(width: 8),
-                Expanded(child: Text('${_campaign['location']}')),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                const Icon(Icons.calendar_today_outlined, size: 20),
-                const SizedBox(width: 8),
-                Expanded(child: Text(campaignDates(_campaign))),
-              ],
-            ),
-            if (!_active) ...[
-              const SizedBox(height: 16),
-              const Text(
-                'Jornada finalizada. Las entregas conservan su seguimiento.',
+        child: LayoutBuilder(
+          builder: (context, constraints) => ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.symmetric(
+              horizontal: ((constraints.maxWidth - 960) / 2).clamp(
+                16.0,
+                double.infinity,
               ),
-            ],
-            const SizedBox(height: 32),
-            OutlinedButton.icon(
-              onPressed: _loading || _error != null
-                  ? null
-                  : () async {
-                      await Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => CustodyPage(
-                            controller: widget.controller,
-                            institutionId: widget.institutionId,
-                            campaignId: '${_campaign['id']}',
-                            admin: true,
-                            canWrite: widget.canWrite,
-                            online: true,
-                          ),
-                        ),
-                      );
-                      if (mounted) await _load();
-                    },
-              icon: const Icon(Icons.fact_check_outlined),
-              label: const Text('Ver custodia y cierre de la jornada'),
+              vertical: 24,
             ),
-            const SizedBox(height: 24),
-            Text(
-              'Equipo y vacunas',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Abre cada vacunador para ver sus entregas o asignarle vacunas.',
-            ),
-            const SizedBox(height: 16),
-            if (_loading)
-              const LinearProgressIndicator()
-            else if (_error != null) ...[
-              Text(_error!),
-              TextButton(onPressed: _load, child: const Text('Reintentar')),
-            ] else ...[
-              if (_participants.isEmpty)
-                const DeliveryEmptyState(
-                  title: 'Elige quiénes participarán',
-                  message: 'Agrega vacunadores al equipo. Después asigna las vacunas y frascos a cada uno.',
-                ),
-              for (final person in _participants) _person(person),
-              // No ocultar entregas históricas aunque ya no exista su participante.
-              for (final a in _assignments.where(
-                (a) => !_participants.any((p) => p['id'] == a['vaccinatorId']),
-              ))
-                ListTile(
-                  title: Text(
-                    '${a['vaccineName']} · ${a['vialCount']} frascos',
+            children: [
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Chip(
+                  label: Text(_active ? 'Activa' : 'Finalizada'),
+                  backgroundColor: _active
+                      ? AppColors.successSoft
+                      : AppColors.surfaceAlt,
+                  labelStyle: TextStyle(
+                    color: _active ? AppColors.success : AppColors.slate,
                   ),
-                  subtitle: const Text(
-                    'Vacunador no incluido en el equipo consultado',
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => _detail(a, 'Vacunador por verificar'),
                 ),
-              if (widget.canWrite && _active) ...[
-                const SizedBox(height: 16),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: OutlinedButton.icon(
-                    onPressed: _team,
-                    icon: const Icon(Icons.person_add_alt_1),
-                    label: Text(
-                      _participants.isEmpty
-                          ? 'Elegir vacunadores'
-                          : 'Agregar vacunadores',
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '${_campaign['name']}',
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  const Icon(Icons.place_outlined, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '${_campaign['location'] ?? 'Lugar no informado'}',
                     ),
                   ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  const Icon(Icons.calendar_today_outlined, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(campaignDates(_campaign))),
+                ],
+              ),
+              if (!_active) ...[
+                const SizedBox(height: 16),
+                const Text(
+                  'Jornada finalizada. Las entregas conservan su seguimiento.',
                 ),
               ],
+              const SizedBox(height: 32),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  onPressed: _loading || _error != null
+                      ? null
+                      : () async {
+                          await Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => CustodyPage(
+                                controller: widget.controller,
+                                institutionId: widget.institutionId,
+                                campaignId: '${_campaign['id']}',
+                                admin: true,
+                                canWrite: widget.canWrite,
+                                online: true,
+                              ),
+                            ),
+                          );
+                          if (mounted) await _load();
+                        },
+                  icon: const Icon(Icons.fact_check_outlined),
+                  label: const Text('Ver custodia y cierre de la jornada'),
+                ),
+              ),
+              const SizedBox(height: 24),
+              Text(
+                'Equipo y vacunas',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Abre cada vacunador para ver sus entregas o asignarle vacunas.',
+              ),
+              const SizedBox(height: 16),
+              if (_loading)
+                const LinearProgressIndicator()
+              else if (_error != null) ...[
+                Text(_error!),
+                TextButton(onPressed: _load, child: const Text('Reintentar')),
+              ] else ...[
+                if (widget.canWrite && _active) ...[
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: FilledButton.icon(
+                      onPressed: _team,
+                      icon: const Icon(Icons.person_add_alt_1),
+                      label: Text(
+                        _participants.isEmpty
+                            ? 'Elegir vacunadores'
+                            : 'Agregar vacunadores',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+                if (_participants.isEmpty)
+                  const DeliveryEmptyState(
+                    title: 'Elige quiénes participarán',
+                    message: 'Agrega vacunadores al equipo. Después asigna las vacunas y frascos a cada uno.',
+                  ),
+                for (final person in _participants) _person(person),
+                // No ocultar entregas históricas aunque ya no exista su participante.
+                for (final a in _assignments.where(
+                  (a) =>
+                      !_participants.any((p) => p['id'] == a['vaccinatorId']),
+                ))
+                  ListTile(
+                    title: Text(
+                      '${a['vaccineName']} · ${a['vialCount']} frascos',
+                    ),
+                    subtitle: const Text(
+                      'Vacunador no incluido en el equipo consultado',
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => _detail(a, 'Vacunador por verificar'),
+                  ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     ),

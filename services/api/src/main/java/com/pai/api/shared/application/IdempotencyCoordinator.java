@@ -36,8 +36,7 @@ public class IdempotencyCoordinator {
 
   /**
    * Datos de auditoria de la escritura. Se construyen de forma diferida
-   * ({@code Supplier}) para que en una repeticion idempotente no se resuelva
-   * siquiera el actor: el replay no ejecuta absolutamente nada.
+   * ({@code Supplier}). En un replay se resuelve el actor para validar su identidad.
    */
   public record AuditContext(
       UUID actorId, UUID institutionId, AuditAction action, AuditResourceType resourceType) {}
@@ -45,7 +44,7 @@ public class IdempotencyCoordinator {
   /**
    * Ejecuta una escritura idempotente. Si {@code operationId} ya fue
    * procesado, repite la respuesta guardada sin ejecutar el cuerpo ni
-   * construir el {@code context} de auditoria.
+   * repetir la escritura ni la auditoría; valida contexto y payload.
    */
   public <T> T execute(
       String operationId,
@@ -57,8 +56,10 @@ public class IdempotencyCoordinator {
     processedOperations.lock(operationId);
     var previous = processedOperations.find(operationId, responseType);
     if (previous.isPresent()) {
+      AuditContext replayContext = context.get();
+      processedOperations.validateActor(operationId, replayContext.actorId());
       processedOperations.validateReplay(operationId, commandType,
-          context.get().institutionId(), payload.get());
+          replayContext.institutionId(), payload.get());
       return previous.get();
     }
     WriteResult<T> result = body.get();

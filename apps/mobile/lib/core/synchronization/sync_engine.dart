@@ -119,8 +119,11 @@ class SyncEngine extends ChangeNotifier {
         return _lastOutcome = const SyncOutcome(skipped: true);
       }
       final pushed = await _push(token);
+      await _requireCurrentSession(token);
       final pulled = await _pull(token);
+      await _requireCurrentSession(token);
       await refreshLocalCatalogs?.call(token);
+      await _requireCurrentSession(token);
       return _lastOutcome = SyncOutcome(pushed: pushed, pulled: pulled);
     } on ApiException catch (error) {
       return _lastOutcome = SyncOutcome(
@@ -169,9 +172,11 @@ class SyncEngine extends ChangeNotifier {
 
     final Map<String, dynamic> response;
     try {
+      await _requireCurrentSession(token);
       response = await _api.pushSync(token, [
         for (final entry in ordered) entry.operation.toJson(),
       ]);
+      await _requireCurrentSession(token);
     } catch (error) {
       await _scheduleTransportRetry(ordered, error);
       rethrow;
@@ -308,7 +313,9 @@ class SyncEngine extends ChangeNotifier {
 
   Future<int> _pull(String token) async {
     final cursor = await _db.syncMetadataValue(_pullCursorKey) ?? '0|';
+    await _requireCurrentSession(token);
     final response = await _api.pullSync(token, since: cursor);
+    await _requireCurrentSession(token);
     final rawOperations =
         (response['operations'] as List<dynamic>?) ?? const [];
 
@@ -475,6 +482,15 @@ class SyncEngine extends ChangeNotifier {
         ? list.sublist(list.length - _maxAppliedPullIds)
         : list;
     await _db.setSyncMetadata(_appliedPullKey, jsonEncode(trimmed));
+  }
+
+  Future<void> _requireCurrentSession(String token) async {
+    if (await _accessToken() != token) {
+      throw const ApiException(
+        'La sesión cambió durante la sincronización. Vuelve a intentarlo.',
+        statusCode: 401,
+      );
+    }
   }
 
   Future<String?> _accessToken() async =>
