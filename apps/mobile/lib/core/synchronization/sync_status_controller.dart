@@ -116,9 +116,11 @@ class SyncStatusController extends ChangeNotifier {
     final version = _cycleNetworkVersion;
     await refresh();
     if (_disposed) return;
+    // Un ciclo más reciente puede haber empezado mientras se consultaba la cola.
+    if (engine.isRunning || !identical(outcome, engine.lastOutcome)) return;
     _lastOutcome = outcome;
     _syncing = engine.isRunning;
-    if (outcome?.offline == true) {
+    if (outcome?.offline == true && version == _networkVersion) {
       _connection = SyncConnectionState.offline;
     } else if (version == _networkVersion) {
       if (outcome?.isSuccess == true) {

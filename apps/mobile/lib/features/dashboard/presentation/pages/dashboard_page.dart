@@ -905,7 +905,7 @@ class _SyncStatusBadge extends StatelessWidget {
     if (pending > 0) {
       return '$pending registro(s) pendiente(s). Toca para ver y sincronizar.';
     }
-    return 'Todo sincronizado.';
+    return 'No hay cambios pendientes de envío.';
   }
 
   @override

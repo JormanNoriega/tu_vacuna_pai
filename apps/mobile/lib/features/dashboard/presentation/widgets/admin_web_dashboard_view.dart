@@ -191,13 +191,13 @@ class _AdminWebDashboardViewState extends State<AdminWebDashboardView> {
                     animation: listenable,
                     builder: (context, _) {
                       final appliedDosesCount =
-                           widget.metricsController?.summary.dosesApplied;
+                          widget.metricsController?.summary.dosesApplied;
 
                       final users = widget.usersController?.users ?? const [];
-                       final activeVaccinators = widget.usersController == null ||
-                               widget.usersController!.error != null
-                           ? null
-                           : users.where((u) => u.isActive).length;
+                      final activeVaccinators = widget.usersController == null ||
+                              widget.usersController!.error != null
+                          ? null
+                          : users.where((u) => u.isActive).length;
                       final isUsersLoading =
                           widget.usersController?.isLoading ?? false;
 
@@ -378,6 +378,14 @@ class _AdminWebDashboardViewState extends State<AdminWebDashboardView> {
     required String pendingSync,
     required bool isLoading,
   }) {
+    final connection = widget.syncStatusController?.connection;
+    final service = switch (connection) {
+      SyncConnectionState.online => ('En línea', 'Servidor verificado'),
+      SyncConnectionState.offline => ('Sin conexión', 'Modo sin conexión'),
+      SyncConnectionState.unavailable => ('No disponible', 'Servidor no disponible'),
+      SyncConnectionState.sessionRequired => ('Sesión requerida', 'Valida tu sesión'),
+      _ => ('Sin verificar', 'Estado del servidor no confirmado'),
+    };
     final kpis = [
       (
         label: 'Pacientes Atendidos',
@@ -397,11 +405,17 @@ class _AdminWebDashboardViewState extends State<AdminWebDashboardView> {
       ),
       (
         label: 'Estado del Servicio',
-        value: 'En Línea',
-        icon: Icons.cloud_done_rounded,
-        color: AppColors.success,
-        bgColor: AppColors.successSoft,
-        subtext: 'Conexión activa al backend',
+        value: service.$1,
+        icon: connection == SyncConnectionState.online
+            ? Icons.cloud_done_rounded
+            : Icons.cloud_outlined,
+        color: connection == SyncConnectionState.online
+            ? AppColors.success
+            : AppColors.slate,
+        bgColor: connection == SyncConnectionState.online
+            ? AppColors.successSoft
+            : AppColors.surfaceAlt,
+        subtext: service.$2,
       ),
       (
         label: 'Sede Institucional',
@@ -418,7 +432,7 @@ class _AdminWebDashboardViewState extends State<AdminWebDashboardView> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final columns = constraints.maxWidth >= 1100
-            ? 3
+            ? 4
             : (constraints.maxWidth >= 650 ? 2 : 1);
 
         return Wrap(
@@ -498,6 +512,8 @@ class _AdminWebDashboardViewState extends State<AdminWebDashboardView> {
                         )
                       : Text(
                           kpi.value,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.bold,

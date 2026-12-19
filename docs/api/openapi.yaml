@@ -13,6 +13,7 @@ servers:
 security:
   - bearerAuth: []
 tags:
+  - name: Inventory
   - name: Patients
   - name: Attentions
   - name: Sync
@@ -267,13 +268,10 @@ paths:
       parameters:
         - name: patientId
           in: query
+          required: true
           schema:
             type: string
             format: uuid
-        - name: status
-          in: query
-          schema:
-            $ref: '#/components/schemas/AttentionStatus'
       responses:
         '200':
           description: Lista de atenciones
@@ -586,6 +584,140 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MetricsSummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /metrics/recent:
+    get:
+      tags: [Reports]
+      summary: Ultimas atenciones de la institucion (seccion "Ultimos registros")
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Registros recientes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RecentRecord'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /metrics/statistics/dashboard:
+    get:
+      tags: [Reports]
+      summary: Tablero estadistico institucional de un periodo
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: granularity, in: query, schema: { type: string, enum: [day, week, month], default: day } }
+      responses:
+        '200':
+          description: Tablero
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatisticsDashboard'
+        '400':
+          description: Periodo invalido
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /attention-history:
+    get:
+      tags: [Attentions]
+      summary: Historial paginado de atenciones (10 por pagina, rango maximo 367 dias)
+      description: >
+        Un administrador (ADMIN_INSTITUTION o USER_MANAGE) ve toda la institucion;
+        el resto solo sus propias atenciones. Requiere ATTENTION_READ.
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: page, in: query, schema: { type: integer, default: 0, minimum: 0 } }
+      responses:
+        '200':
+          description: Pagina del historial
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttentionHistoryPage'
+        '400':
+          description: Rango o pagina invalida
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /reports/registro-diario/summary:
+    get:
+      tags: [Reports]
+      summary: Resumen del periodo para el reporte Registro Diario
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: vaccinatorId, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Resumen
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistroDiarioSummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /reports/registro-diario/vaccinators:
+    get:
+      tags: [Reports]
+      summary: Vacunadores con registros en el periodo
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date-time } }
+      responses:
+        '200':
+          description: Vacunadores
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/VaccinatorOption'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /reports/registro-diario:
+    get:
+      tags: [Reports]
+      summary: Descarga el Registro Diario PAI (xlsx o csv)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: format, in: query, schema: { type: string, enum: [xlsx, csv], default: xlsx } }
+        - { name: vaccinatorId, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Archivo; el nombre viaja en Content-Disposition
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+            text/csv:
+              schema: { type: string, format: binary }
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1311,6 +1443,594 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+  # ------------------------------------------------------------------ Inventario
+  /institutions/{institutionId}/inventory/lots:
+    get:
+      tags: [Inventory]
+      summary: Lotes con frascos en deposito (INVENTORY_READ)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InvLot'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /institutions/{institutionId}/inventory/lots-with-entry:
+    post:
+      tags: [Inventory]
+      summary: Crear lote con su entrada (INVENTORY_WRITE)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvCreateLotWithEntryRequest'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvCreatedId'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /institutions/{institutionId}/inventory/entries:
+    post:
+      tags: [Inventory]
+      summary: Registrar entrada a un lote (INVENTORY_WRITE)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvEntryRequest'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvCreatedId'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /institutions/{institutionId}/inventory/movements:
+    get:
+      tags: [Inventory]
+      summary: Movimientos de inventario (INVENTORY_READ)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InvMovement'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /institutions/{institutionId}/inventory/pending-follow-ups:
+    get:
+      tags: [Inventory]
+      summary: Pendientes de regularizacion (INVENTORY_READ)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InvPendingFollowUp'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /institutions/{institutionId}/inventory/assignments:
+    get:
+      tags: [Inventory]
+      summary: Entregas a vacunadores (INVENTORY_READ)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InvAssignment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Inventory]
+      summary: Despachar frascos a un vacunador (INVENTORY_WRITE)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvDispatchRequest'
+      responses:
+        '201':
+          description: OK
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /institutions/{institutionId}/inventory/assignments/{assignmentId}/conciliation:
+    get:
+      tags: [Inventory]
+      summary: Conciliacion administrativa de una entrega (INVENTORY_READ)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: assignmentId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvConciliation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /institutions/{institutionId}/inventory/assignments/{assignmentId}/difference-resolutions:
+    get:
+      tags: [Inventory]
+      summary: Resoluciones de diferencia (INVENTORY_READ)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: assignmentId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InvDifferenceResolution'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Inventory]
+      summary: Registrar resolucion de diferencia (INVENTORY_WRITE)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: assignmentId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvResolveDifferenceRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvDifferenceResolution'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /institutions/{institutionId}/inventory/difference-resolutions/{resolutionId}/depot-regularizations:
+    get:
+      tags: [Inventory]
+      summary: Permanencias en deposito (INVENTORY_READ)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: resolutionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InvDepotRegularization'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Inventory]
+      summary: Registrar permanencia en deposito (INVENTORY_WRITE)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: resolutionId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvRegularizeDepotRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvDepotRegularization'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /institutions/{institutionId}/inventory/assignments/{assignmentId}/custody-workflow:
+    get:
+      tags: [Inventory]
+      summary: Flujo de custodia de una entrega (INVENTORY_READ)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: assignmentId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvCustodyWorkflow'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /institutions/{institutionId}/inventory/assignments/{assignmentId}/transfer-finalizations:
+    post:
+      tags: [Inventory]
+      summary: Finalizar transferencia (INVENTORY_WRITE)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: assignmentId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvEvidenceRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvCreatedId'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /institutions/{institutionId}/inventory/assignments/{assignmentId}/custody-reviews:
+    post:
+      tags: [Inventory]
+      summary: Registrar revision administrativa de custodia (INVENTORY_WRITE)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: assignmentId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvCustodyReviewRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvCreatedId'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /institutions/{institutionId}/inventory/assignments/{assignmentId}/clinical-links:
+    post:
+      tags: [Inventory]
+      summary: Vincular aplicacion clinica a la entrega (INVENTORY_WRITE)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: assignmentId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvClinicalLinkRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvCreatedId'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /institutions/{institutionId}/inventory/campaigns:
+    get:
+      tags: [Inventory]
+      summary: Jornadas (INVENTORY_READ)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InvCampaign'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Inventory]
+      summary: Crear jornada (INVENTORY_WRITE)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvCreateCampaignRequest'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvCreatedId'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /institutions/{institutionId}/inventory/campaigns/{campaignId}/participants:
+    get:
+      tags: [Inventory]
+      summary: Equipo de la jornada (INVENTORY_READ)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: campaignId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InvParticipant'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Inventory]
+      summary: Agregar vacunador a la jornada (INVENTORY_WRITE)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: campaignId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvParticipantRequest'
+      responses:
+        '201':
+          description: OK
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /institutions/{institutionId}/inventory/campaigns/{campaignId}/finish:
+    post:
+      tags: [Inventory]
+      summary: Finalizar jornada (INVENTORY_WRITE)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: campaignId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /institutions/{institutionId}/inventory/custody-events:
+    get:
+      tags: [Inventory]
+      summary: Devoluciones y novedades (INVENTORY_READ)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InvCustodyEvent'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /institutions/{institutionId}/inventory/custody-events/{eventId}/confirm:
+    post:
+      tags: [Inventory]
+      summary: Confirmar devolucion (AVAILABLE o QUARANTINE) (INVENTORY_WRITE)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: eventId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvConfirmCustodyEventRequest'
+      responses:
+        '200':
+          description: OK
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /institutions/{institutionId}/inventory/clinical-lots/pending:
+    get:
+      tags: [Inventory]
+      summary: Lotes declarados sin conciliar (INVENTORY_READ)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InvPendingClinicalLot'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /institutions/{institutionId}/inventory/clinical-lots/{declarationId}/resolution:
+    put:
+      tags: [Inventory]
+      summary: Asociar lote declarado a un lote de inventario (INVENTORY_WRITE)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: declarationId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvResolveClinicalLotRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvCreatedId'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /geography/attentions:
+    get:
+      tags: [Reports]
+      summary: Visor geografico (solo ADMIN_INSTITUTION; requiere app.geography.enabled)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: days, in: query, schema: { type: integer, enum: [7, 30, 90] } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Geography'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   # ------------------------------------------------------------------- Usuarios
   /users:
     get:
@@ -1697,6 +2417,7 @@ components:
         version: { type: integer, format: int64 }
     InstitutionVaccine:
       type: object
+      description: Espejo de InstitutionVaccineResponse (Java).
       properties:
         id: { type: string, format: uuid }
         institutionId: { type: string, format: uuid }
@@ -1704,6 +2425,18 @@ components:
         name: { type: string }
         code: { type: string }
         category: { type: string }
+        maxDoses: { type: integer }
+        minAgeMonths: { type: integer, nullable: true }
+        maxAgeMonths: { type: integer, nullable: true }
+        hasLaboratory: { type: boolean }
+        hasLot: { type: boolean }
+        hasSyringe: { type: boolean }
+        hasSyringeLot: { type: boolean }
+        hasDiluent: { type: boolean }
+        hasDropper: { type: boolean }
+        hasPneumococcalType: { type: boolean }
+        hasVialCount: { type: boolean }
+        hasObservation: { type: boolean }
         enabled: { type: boolean }
         version: { type: integer, format: int64 }
     CloneCatalogRequest:
@@ -2087,21 +2820,140 @@ components:
       enum: [DRAFT, IN_PROGRESS, COMPLETED, CANCELLED]
     Attention:
       type: object
+      description: Espejo de AttentionResponse (Java).
       properties:
         id: { type: string, format: uuid }
-        institutionId: { type: string, format: uuid }
         patientId: { type: string, format: uuid }
-        vaccinatorId: { type: string, format: uuid, nullable: true }
+        professionalId: { type: string, format: uuid }
+        institutionId: { type: string, format: uuid }
+        attentionDate: { type: string, format: date-time }
+        consecutive: { type: integer, format: int64, nullable: true }
         status:
           $ref: '#/components/schemas/AttentionStatus'
-        startedAt: { type: string, format: date-time, nullable: true }
-        completedAt: { type: string, format: date-time, nullable: true }
-        cancelReason: { type: string, nullable: true }
-        version: { type: integer }
+        observations: { type: string, nullable: true }
+        completeScheme: { type: boolean }
+        paiwebRegistered: { type: boolean }
+        paiwebNotRegisteredReason: { type: string, nullable: true }
+        latitude: { type: number, format: double, nullable: true }
+        longitude: { type: number, format: double, nullable: true }
+        version: { type: integer, format: int64 }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
         doses:
           type: array
           items:
             $ref: '#/components/schemas/AppliedDose'
+    AttentionHistoryPage:
+      type: object
+      required: [items, hasNext]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AttentionHistoryItem'
+        hasNext: { type: boolean }
+    AttentionHistoryItem:
+      type: object
+      required: [id, patientId, patientName, document, professionalName, date, status, doses]
+      properties:
+        id: { type: string, format: uuid }
+        patientId: { type: string, format: uuid }
+        patientName: { type: string }
+        document: { type: string }
+        professionalName: { type: string }
+        date: { type: string, format: date-time }
+        status:
+          $ref: '#/components/schemas/AttentionStatus'
+        consecutive: { type: integer, format: int64, nullable: true }
+        observations: { type: string, nullable: true }
+        doses:
+          type: array
+          items:
+            $ref: '#/components/schemas/AttentionHistoryDose'
+    AttentionHistoryDose:
+      type: object
+      properties:
+        vaccine: { type: string }
+        label: { type: string, nullable: true }
+        lot: { type: string, nullable: true }
+        status: { type: string, enum: [REGISTERED, CANCELLED] }
+    RecentRecord:
+      type: object
+      required: [id, patientId, patientName, vaccineName, timestamp]
+      properties:
+        id: { type: string, format: uuid }
+        patientId: { type: string, format: uuid }
+        patientName: { type: string }
+        vaccineName: { type: string, nullable: true }
+        timestamp: { type: string, format: date-time }
+    StatisticsDashboard:
+      type: object
+      description: Espejo de StatisticsDashboardResponse (Java).
+      required: [period, kpis, doseSeries, vaccineDistribution, vaccinatorProductivity, status]
+      properties:
+        period:
+          type: object
+          required: [from, to, granularity]
+          properties:
+            from: { type: string, format: date-time }
+            to: { type: string, format: date-time }
+            granularity: { type: string }
+        kpis:
+          type: object
+          required: [dosesApplied, uniquePatients, activeVaccinators, dosesPerPatient]
+          properties:
+            dosesApplied: { type: integer, format: int64 }
+            uniquePatients: { type: integer, format: int64 }
+            activeVaccinators: { type: integer, format: int64 }
+            dosesPerPatient: { type: integer, format: int64 }
+        doseSeries:
+          type: array
+          items:
+            type: object
+            required: [label, start, doses, uniquePatients]
+            properties:
+              label: { type: string }
+              start: { type: string, format: date-time }
+              doses: { type: integer, format: int64 }
+              uniquePatients: { type: integer, format: int64 }
+        vaccineDistribution:
+          type: array
+          items:
+            type: object
+            required: [name, doses, percentage]
+            properties:
+              name: { type: string }
+              code: { type: string, nullable: true }
+              doses: { type: integer, format: int64 }
+              percentage: { type: number, format: double }
+        vaccinatorProductivity:
+          type: array
+          items:
+            type: object
+            required: [vaccinatorId, name, doses, uniquePatients]
+            properties:
+              vaccinatorId: { type: string }
+              name: { type: string }
+              doses: { type: integer, format: int64 }
+              uniquePatients: { type: integer, format: int64 }
+        status:
+          type: object
+          properties:
+            generatedAt: { type: string, format: date-time }
+            source: { type: string }
+    RegistroDiarioSummary:
+      type: object
+      required: [patientsCount, dosesCount, vaccineTypesCount]
+      properties:
+        patientsCount: { type: integer, format: int64 }
+        dosesCount: { type: integer, format: int64 }
+        vaccineTypesCount: { type: integer, format: int64 }
+    VaccinatorOption:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
     # ---- Dosis
     RegisterDoseRequest:
       type: object
@@ -2129,19 +2981,397 @@ components:
         reason: { type: string }
     AppliedDose:
       type: object
+      description: Espejo de AppliedDoseResponse (Java).
       properties:
         id: { type: string, format: uuid }
         attentionId: { type: string, format: uuid }
         vaccineId: { type: string, format: uuid }
-        status:
-          type: string
-          enum: [REGISTERED, CANCELLED]
-        appliedAt: { type: string, format: date-time }
-        lot: { type: string, nullable: true }
         vaccineNameSnapshot: { type: string }
+        vaccineCodeSnapshot: { type: string, nullable: true }
+        doseOptionId: { type: string, format: uuid, nullable: true }
         doseLabelSnapshot: { type: string, nullable: true }
-        cancelReason: { type: string, nullable: true }
+        doseValueSnapshot: { type: string, nullable: true }
+        pneumococcalTypeOptionId: { type: string, format: uuid, nullable: true }
+        pneumococcalTypeSnapshot: { type: string, nullable: true }
+        lotId: { type: string, format: uuid, nullable: true }
+        lotNumber: { type: string, nullable: true }
+        applicationDate: { type: string, format: date-time, nullable: true }
+        catalogVersion: { type: integer, format: int64 }
+        selectedLaboratorySnapshot: { type: string, nullable: true }
+        selectedSyringeSnapshot: { type: string, nullable: true }
+        selectedDropperSnapshot: { type: string, nullable: true }
+        selectedObservationSnapshot: { type: string, nullable: true }
+        status: { type: string, enum: [REGISTERED, CANCELLED] }
+        cancelledReason: { type: string, nullable: true }
         cancelledAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+    InvCreatedId:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string, format: uuid }
+    InvLot:
+      type: object
+      description: InventoryService.Lot
+      required: [id, vaccineId, vaccineName, manufacturer, lotNumber, expiresOn, dosesPerVial, availableVials]
+      properties:
+        id: { type: string, format: uuid }
+        vaccineId: { type: string, format: uuid }
+        vaccineName: { type: string }
+        manufacturer: { type: string }
+        lotNumber: { type: string }
+        expiresOn: { type: string, format: date }
+        dosesPerVial: { type: integer }
+        availableVials: { type: integer }
+    InvMovement:
+      type: object
+      description: InventoryService.MovementView. kind ENTRY, DISPATCH, RETURN o DEPOT_CORRECTION
+      required: [id, vaccineName, lotNumber, kind, vialCount, occurredAt, note]
+      properties:
+        id: { type: string, format: uuid }
+        vaccineName: { type: string }
+        lotNumber: { type: string }
+        kind: { type: string }
+        vialCount: { type: integer }
+        occurredAt: { type: string, format: date-time }
+        note: { type: string, nullable: true }
+    InvPendingFollowUp:
+      type: object
+      required: [id, assignmentId, lotId, vaccineName, lotNumber, kind, originalVials, regularizedVials, pendingVials, recordedBy, recordedAt, note]
+      properties:
+        id: { type: string, format: uuid }
+        assignmentId: { type: string, format: uuid }
+        lotId: { type: string, format: uuid }
+        vaccineName: { type: string }
+        lotNumber: { type: string }
+        kind: { type: string }
+        originalVials: { type: integer }
+        regularizedVials: { type: integer, format: int64 }
+        pendingVials: { type: integer, format: int64 }
+        recordedBy: { type: string, format: uuid }
+        recordedAt: { type: string, format: date-time }
+        note: { type: string, nullable: true }
+    InvAssignment:
+      type: object
+      description: InventoryService.AssignmentView. status IN_TRANSIT, PARTIALLY_RECEIVED, RECEIVED o CLOSED_WITH_DIFFERENCE
+      required: [id, lotId, vaccinatorId, vialCount, status, dispatchedAt, lotNumber, vaccineName, campaignId, campaignName, receivedVials, resolvedVials, differenceNote]
+      properties:
+        id: { type: string, format: uuid }
+        lotId: { type: string, format: uuid }
+        vaccinatorId: { type: string, format: uuid }
+        vialCount: { type: integer }
+        status: { type: string }
+        dispatchedAt: { type: string, format: date-time }
+        lotNumber: { type: string }
+        vaccineName: { type: string }
+        campaignId: { type: string, format: uuid, nullable: true }
+        campaignName: { type: string, nullable: true }
+        receivedVials: { type: integer }
+        resolvedVials: { type: integer }
+        differenceNote: { type: string, nullable: true }
+    InvConciliationResolution:
+      type: object
+      required: [id, kind, vialCount, regularizedVials, pendingVials, note, recordedBy, recordedAt]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string }
+        vialCount: { type: integer }
+        regularizedVials: { type: integer, format: int64 }
+        pendingVials: { type: integer, format: int64 }
+        note: { type: string }
+        recordedBy: { type: string, format: uuid }
+        recordedAt: { type: string, format: date-time }
+    InvPendingReturn:
+      type: object
+      required: [id, vialCount, reportedBy, reportedAt, note]
+      properties:
+        id: { type: string, format: uuid }
+        vialCount: { type: integer }
+        reportedBy: { type: string, format: uuid }
+        reportedAt: { type: string, format: date-time }
+        note: { type: string }
+    InvConciliation:
+      type: object
+      description: Estado registrado para conciliacion; no es saldo fisico.
+      required: [assignmentId, lotId, custodianId, vaccineName, lotNumber, status, dispatchedVials, receivedVials, resolvedVials, pendingDifferenceVials, lostVials, dispatchCorrectedVials, regularizedVials, pendingVerificationVials, pendingReturnVials, receiptCount, assignmentOnlyReceiptEvidence, resolutions, pendingReturns, reviewReasons]
+      properties:
+        assignmentId: { type: string, format: uuid }
+        lotId: { type: string, format: uuid }
+        custodianId: { type: string, format: uuid }
+        vaccineName: { type: string }
+        lotNumber: { type: string }
+        status: { type: string }
+        dispatchedVials: { type: integer }
+        receivedVials: { type: integer }
+        resolvedVials: { type: integer }
+        pendingDifferenceVials: { type: integer, format: int64 }
+        lostVials: { type: integer, format: int64 }
+        dispatchCorrectedVials: { type: integer, format: int64 }
+        regularizedVials: { type: integer, format: int64 }
+        pendingVerificationVials: { type: integer, format: int64 }
+        pendingReturnVials: { type: integer, format: int64 }
+        receiptCount: { type: integer, format: int64 }
+        assignmentOnlyReceiptEvidence: { type: boolean }
+        resolutions:
+          type: array
+          items: { $ref: '#/components/schemas/InvConciliationResolution' }
+        pendingReturns:
+          type: array
+          items: { $ref: '#/components/schemas/InvPendingReturn' }
+        reviewReasons:
+          type: array
+          items: { type: string }
+    InvDifferenceResolution:
+      type: object
+      description: kind LOST o DISPATCH_CORRECTION
+      required: [id, assignmentId, kind, vialCount, note, recordedBy, recordedAt, regularizedVials]
+      properties:
+        id: { type: string, format: uuid }
+        assignmentId: { type: string, format: uuid }
+        kind: { type: string }
+        vialCount: { type: integer }
+        note: { type: string }
+        recordedBy: { type: string, format: uuid }
+        recordedAt: { type: string, format: date-time }
+        regularizedVials: { type: integer }
+    InvDepotRegularization:
+      type: object
+      required: [id, resolutionId, vialCount, note, recordedBy, recordedAt]
+      properties:
+        id: { type: string, format: uuid }
+        resolutionId: { type: string, format: uuid }
+        vialCount: { type: integer }
+        note: { type: string }
+        recordedBy: { type: string, format: uuid }
+        recordedAt: { type: string, format: date-time }
+    InvCampaign:
+      type: object
+      required: [id, name, location, startsOn, endsOn, status]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        location: { type: string }
+        startsOn: { type: string, format: date }
+        endsOn: { type: string, format: date }
+        status: { type: string }
+    InvParticipant:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+    InvPendingClinicalLot:
+      type: object
+      required: [id, vaccineId, vaccineName, lotNumber, manufacturer, expiresOn, declaredBy, declaredAt]
+      properties:
+        id: { type: string, format: uuid }
+        vaccineId: { type: string, format: uuid }
+        vaccineName: { type: string }
+        lotNumber: { type: string }
+        manufacturer: { type: string }
+        expiresOn: { type: string, format: date }
+        declaredBy: { type: string, format: uuid }
+        declaredAt: { type: string, format: date-time }
+    InvCustodyEvent:
+      type: object
+      required: [id, assignmentId, lotId, vialCount, status, reportNote, confirmationNote, vaccineName, lotNumber]
+      properties:
+        id: { type: string, format: uuid }
+        assignmentId: { type: string, format: uuid }
+        lotId: { type: string, format: uuid }
+        vialCount: { type: integer }
+        status: { type: string }
+        reportNote: { type: string, nullable: true }
+        confirmationNote: { type: string, nullable: true }
+        vaccineName: { type: string }
+        lotNumber: { type: string }
+    InvCustodyCount:
+      type: object
+      required: [id, closedVials, openVials, exhaustedVials, discardedVials, discardedDoses, note, recordedBy, recordedAt]
+      properties:
+        id: { type: string, format: uuid }
+        closedVials: { type: integer }
+        openVials: { type: integer }
+        exhaustedVials: { type: integer }
+        discardedVials: { type: integer }
+        discardedDoses: { type: integer }
+        note: { type: string }
+        recordedBy: { type: string, format: uuid }
+        recordedAt: { type: string, format: date-time }
+    InvClinicalDose:
+      type: object
+      required: [id, applicationDate, status, attentionStatus, linked]
+      properties:
+        id: { type: string, format: uuid }
+        applicationDate: { type: string, format: date-time }
+        status: { type: string }
+        attentionStatus: { type: string }
+        linked: { type: boolean }
+    InvCustodyDecision:
+      type: object
+      required: [id, kind, note, recordedBy, recordedAt]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string }
+        note: { type: string }
+        recordedBy: { type: string, format: uuid }
+        recordedAt: { type: string, format: date-time }
+    InvCustodyReview:
+      type: object
+      required: [id, countId, basis, note, recordedBy, recordedAt]
+      properties:
+        id: { type: string, format: uuid }
+        countId: { type: string, format: uuid }
+        basis: { type: string }
+        note: { type: string }
+        recordedBy: { type: string, format: uuid }
+        recordedAt: { type: string, format: date-time }
+    InvCustodyWorkflow:
+      type: object
+      required: [assignmentId, recordingEnabled, receivedVials, declaredEventVials, pendingReturnVials, registeredLinkedDoses, cancelledLinkedDoses, counts, clinicalDoses, finalization, review, basis, unaccountedVials, custodyState, transferStatus, dispatchedVials, resolvedVials]
+      properties:
+        assignmentId: { type: string, format: uuid }
+        recordingEnabled: { type: boolean }
+        receivedVials: { type: integer }
+        declaredEventVials: { type: integer, format: int64 }
+        pendingReturnVials: { type: integer, format: int64 }
+        registeredLinkedDoses: { type: integer, format: int64 }
+        cancelledLinkedDoses: { type: integer, format: int64 }
+        counts:
+          type: array
+          items: { $ref: '#/components/schemas/InvCustodyCount' }
+        clinicalDoses:
+          type: array
+          items: { $ref: '#/components/schemas/InvClinicalDose' }
+        finalization:
+          allOf: [{ $ref: '#/components/schemas/InvCustodyDecision' }]
+          nullable: true
+        review:
+          allOf: [{ $ref: '#/components/schemas/InvCustodyReview' }]
+          nullable: true
+        basis: { type: string }
+        unaccountedVials: { type: integer, format: int64, nullable: true }
+        custodyState: { type: string }
+        transferStatus: { type: string }
+        dispatchedVials: { type: integer }
+        resolvedVials: { type: integer }
+    InvCreateLotWithEntryRequest:
+      type: object
+      required: [id, vaccineId, manufacturer, lotNumber, expiresOn, dosesPerVial, movementId, vials, occurredAt, note]
+      properties:
+        id: { type: string, format: uuid }
+        vaccineId: { type: string, format: uuid }
+        manufacturer: { type: string }
+        lotNumber: { type: string }
+        expiresOn: { type: string, format: date }
+        dosesPerVial: { type: integer }
+        movementId: { type: string, format: uuid }
+        vials: { type: integer }
+        occurredAt: { type: string, format: date-time }
+        note: { type: string }
+    InvEntryRequest:
+      type: object
+      required: [movementId, lotId, vials, occurredAt, note]
+      properties:
+        movementId: { type: string, format: uuid }
+        lotId: { type: string, format: uuid }
+        vials: { type: integer }
+        occurredAt: { type: string, format: date-time }
+        note: { type: string }
+    InvDispatchRequest:
+      type: object
+      required: [movementId, assignmentId, lotId, vaccinatorId, vials, occurredAt, note, campaignId]
+      properties:
+        movementId: { type: string, format: uuid }
+        assignmentId: { type: string, format: uuid }
+        lotId: { type: string, format: uuid }
+        vaccinatorId: { type: string, format: uuid }
+        vials: { type: integer }
+        occurredAt: { type: string, format: date-time }
+        note: { type: string }
+        campaignId: { type: string, format: uuid, nullable: true }
+    InvResolveDifferenceRequest:
+      type: object
+      required: [id, kind, vials, note]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string }
+        vials: { type: integer }
+        note: { type: string }
+    InvRegularizeDepotRequest:
+      type: object
+      required: [id, vials, note, physicalAndSuitable]
+      properties:
+        id: { type: string, format: uuid }
+        vials: { type: integer }
+        note: { type: string }
+        physicalAndSuitable: { type: boolean }
+    InvCreateCampaignRequest:
+      type: object
+      required: [id, name, location, startsOn, endsOn]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        location: { type: string }
+        startsOn: { type: string, format: date }
+        endsOn: { type: string, format: date }
+    InvParticipantRequest:
+      type: object
+      required: [vaccinatorId]
+      properties:
+        vaccinatorId: { type: string, format: uuid }
+    InvResolveClinicalLotRequest:
+      type: object
+      required: [operationId, lotId, reason]
+      properties:
+        operationId: { type: string, format: uuid }
+        lotId: { type: string, format: uuid }
+        reason: { type: string }
+    InvConfirmCustodyEventRequest:
+      type: object
+      required: [disposition, note]
+      properties:
+        disposition: { type: string }
+        note: { type: string }
+    InvEvidenceRequest:
+      type: object
+      required: [id, note]
+      properties:
+        id: { type: string, format: uuid }
+        note: { type: string }
+    InvCustodyReviewRequest:
+      type: object
+      required: [id, countId, basis, note]
+      properties:
+        id: { type: string, format: uuid }
+        countId: { type: string, format: uuid }
+        basis: { type: string }
+        note: { type: string }
+    InvClinicalLinkRequest:
+      type: object
+      required: [id, doseId, note]
+      properties:
+        id: { type: string, format: uuid }
+        doseId: { type: string, format: uuid }
+        note: { type: string }
+    GeographyCell:
+      type: object
+      required: [latitude, longitude, count]
+      properties:
+        latitude: { type: number, format: double }
+        longitude: { type: number, format: double }
+        count: { type: integer, format: int64 }
+    Geography:
+      type: object
+      description: Atenciones agregadas por celda; no identifica pacientes.
+      required: [days, referenceDate, generatedAt, cells]
+      properties:
+        days: { type: integer }
+        referenceDate: { type: string, format: date }
+        generatedAt: { type: string, format: date-time }
+        cells:
+          type: array
+          items: { $ref: '#/components/schemas/GeographyCell' }
     # ---- Sync (semántica en sync-contract.md)
     # Nota: los endpoints directos (/patients, /attentions) transportan los
     # mismos comandos que /sync/push y comparten la misma idempotencia por

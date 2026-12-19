@@ -107,7 +107,7 @@ class _CatalogPageState extends State<CatalogPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDesktop = MediaQuery.sizeOf(context).width >= 960 &&
+    final isDesktop = (MediaQuery.sizeOf(context).width >= 960 || widget.embedded) &&
         (institutionAdmin || globalAdmin);
 
     if (isDesktop) {

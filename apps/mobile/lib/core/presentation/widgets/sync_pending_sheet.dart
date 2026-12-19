@@ -322,6 +322,8 @@ class _Header extends StatelessWidget {
                             ? 'Todo sincronizado'
                             : controller.syncing
                             ? 'Sincronizando cambios…'
+                            : pending == 0
+                            ? 'Sin cambios pendientes'
                             : 'Cambios pendientes',
                         style: const TextStyle(
                           fontSize: 17,
@@ -396,7 +398,7 @@ class _EmptyState extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           const Text(
-            'Todo sincronizado',
+            'Sin cambios pendientes',
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,

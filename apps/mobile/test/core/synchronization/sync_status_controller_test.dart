@@ -51,6 +51,11 @@ class _CountingEngine extends SyncEngine {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('un resultado sin conexión o sin sesión no es exitoso', () {
+    expect(const SyncOutcome(offline: true).isSuccess, isFalse);
+    expect(const SyncOutcome(sessionRequired: true).isSuccess, isFalse);
+    expect(const SyncOutcome().isSuccess, isTrue);
+  });
   late AppDatabase db;
   late SyncOutboxRepository outbox;
 

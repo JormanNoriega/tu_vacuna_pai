@@ -31,7 +31,7 @@ class SyncOutcome {
   final bool sessionRequired;
   final String? error;
 
-  bool get isSuccess => !skipped && error == null;
+  bool get isSuccess => !skipped && !offline && !sessionRequired && error == null;
 }
 
 /// Politica de reintentos (backoff exponencial) del outbox.
