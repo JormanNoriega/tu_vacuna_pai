@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Button } from '../../components/Button'
 import { Card, EmptyState, ErrorBanner, Input, StatusBadge, Table, TableFooter, Toolbar } from '../../components/ui'
-import { globalOptionTypes, useDeactivateVaccine, useGlobalVaccines, type Vaccine } from './api'
+import { globalOptionTypes, storageText, useDeactivateVaccine, useGlobalVaccines, useStorageConditions, type StorageCondition, type Vaccine } from './api'
+import { StorageConditionDialog } from './StorageConditionDialog'
 import { OptionsDialog } from './OptionsDialog'
 import { VaccineFormDialog } from './VaccineFormDialog'
 
@@ -11,6 +12,9 @@ export function GlobalCatalog({ canWrite }: { canWrite: boolean }) {
   const [text, setText] = useState('')
   const [editing, setEditing] = useState<Vaccine | 'new' | null>(null)
   const [options, setOptions] = useState<Vaccine | null>(null)
+  const storage = useStorageConditions()
+  const [storageOf, setStorageOf] = useState<StorageCondition | null>(null)
+  const conditionOf = (id?: string) => storage.data?.vaccines.find((c) => c.vaccineId === id)
 
   const rows = useMemo(() => {
     const q = text.trim().toLowerCase()
@@ -36,7 +40,7 @@ export function GlobalCatalog({ canWrite }: { canWrite: boolean }) {
         <div className="p-5"><ErrorBanner message={`No se pudo cargar el catálogo: ${vaccines.error.message}`} onRetry={() => void vaccines.refetch()} /></div>
       ) : (
         <>
-          <Table head={['Vacuna', 'Código', 'Categoría', 'Dosis máx.', 'Edad (meses)', 'Estado', '']}>
+          <Table head={['Vacuna', 'Código', 'Categoría', 'Dosis máx.', 'Edad (meses)', 'Conservación', 'Estado', '']}>
             {rows.map((v) => (
               <tr key={v.id}>
                 <td className="px-3 py-2 font-medium">{v.name}</td>
@@ -44,6 +48,18 @@ export function GlobalCatalog({ canWrite }: { canWrite: boolean }) {
                 <td className="px-3 py-2">{v.category}</td>
                 <td className="px-3 py-2 tabular-nums">{v.maxDoses}</td>
                 <td className="px-3 py-2 tabular-nums">{v.minAgeMonths ?? '—'} – {v.maxAgeMonths ?? '—'}</td>
+                <td className="px-3 py-2">
+                  {(() => {
+                    const c = conditionOf(v.id)
+                    if (!c) return <span className="text-muted">{v.active ? '—' : 'Inactiva'}</span>
+                    return (
+                      <button type="button" onClick={() => setStorageOf(c)}
+                        className={`text-left text-[13px] hover:underline ${c.defined ? 'text-ink' : 'font-semibold text-danger'}`}>
+                        {storageText(c)}
+                      </button>
+                    )
+                  })()}
+                </td>
                 <td className="px-3 py-2"><StatusBadge status={v.active ? 'ACTIVE' : 'INACTIVE'} /></td>
                 <td className="space-x-2 whitespace-nowrap px-3 py-2 text-right">
                   <Button variant="secondary" onClick={() => setOptions(v)}>Dosis</Button>
@@ -60,6 +76,8 @@ export function GlobalCatalog({ canWrite }: { canWrite: boolean }) {
         <TableFooter>Mostrando {rows.length} de {vaccines.data?.length ?? 0} vacunas</TableFooter>
       </Card>
       <VaccineFormDialog target={editing} onClose={() => setEditing(null)} />
+      <StorageConditionDialog condition={storageOf} canWrite={canWrite} onClose={() => setStorageOf(null)}
+        defaultRange={{ min: storage.data?.defaultMinCelsius ?? 2, max: storage.data?.defaultMaxCelsius ?? 8 }} />
       {options && (
         <OptionsDialog
           vaccine={{ id: options.id!, name: options.name ?? '' }}

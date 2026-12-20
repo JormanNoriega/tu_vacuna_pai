@@ -3,8 +3,18 @@ import { Card, EmptyState, ErrorBanner, Table } from '../../components/ui'
 import { formatDateTime } from '../../lib/dates'
 import { usePendingFollowUps } from './api'
 import { resolutionKindLabel } from './types'
+import { QuarantinedReturns } from './depot/QuarantinedReturns'
 
-export function FollowUpsTab({ institutionId }: { institutionId: string; canWrite: boolean }) {
+export function FollowUpsTab({ institutionId, canWrite }: { institutionId: string; canWrite: boolean }) {
+  return (
+    <div className="space-y-4">
+      <QuarantinedReturns institutionId={institutionId} canWrite={canWrite} />
+      <PendingFollowUps institutionId={institutionId} />
+    </div>
+  )
+}
+
+function PendingFollowUps({ institutionId }: { institutionId: string }) {
   const items = usePendingFollowUps(institutionId)
   if (items.isError) return <ErrorBanner message={`No se pudieron consultar los pendientes: ${items.error.message}`} onRetry={() => void items.refetch()} />
   return (

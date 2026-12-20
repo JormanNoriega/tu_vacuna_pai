@@ -78,6 +78,7 @@ class InventoryController extends AsyncController {
     campaigns = const [];
     custodyEvents = const [];
     movements = const [];
+    myCustody = const [];
     clearError();
     notifyListeners();
   }
@@ -109,6 +110,31 @@ class InventoryController extends AsyncController {
         campaigns = loadedCampaigns;
         custodyEvents = loadedEvents;
       });
+
+  /// «Mi custodia» (doc 18): saldo del libro por lote del vacunador autenticado.
+  /// Frascos cerrados registrados; no descuenta dosis aplicadas. Solo lectura.
+  List<Map<String, dynamic>> myCustody = const [];
+
+  Future<void> loadMyCustody(String institution) => execute((token) async {
+    myCustody = const [];
+    myCustody = await api.inventoryList(token, institution, 'my-custody');
+  });
+
+  /// Libro de una custodia propia; null si falla (el error queda en [error]).
+  Future<List<Map<String, dynamic>>?> loadMyCustodyMovements(
+    String institution,
+    String custodyId,
+  ) async {
+    List<Map<String, dynamic>>? result;
+    await execute((token) async {
+      result = await api.inventoryList(
+        token,
+        institution,
+        'my-custody/${Uri.encodeComponent(custodyId)}/movements',
+      );
+    });
+    return error == null ? result : null;
+  }
 
   /// Consulta solo existencias para la ficha de configuración de una vacuna.
   Future<void> loadLots(String institution) => execute((token) async {

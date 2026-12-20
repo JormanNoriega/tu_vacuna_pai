@@ -3619,6 +3619,1560 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/catalogs/vaccines/storage-conditions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Condicion de conservacion de cada biologico activo y rango predeterminado (CATALOG_GLOBAL_READ) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VaccineStorageConditions"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/catalogs/vaccines/{vaccineId}/storage-condition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Definir la condicion de conservacion de un biologico (CATALOG_GLOBAL_WRITE)
+         * @description STANDARD usa el rango predeterminado del deposito. SPECIAL sin rango deja el biologico pendiente de definir (bloquea ingresos); con rango exige la fuente.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    vaccineId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["VaccineStorageConditionRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VaccineStorageCondition"];
+                    };
+                };
+                /** @description Datos invalidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/institutions/{institutionId}/inventory/custodies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Custodias por vacunador y lote con saldo del libro (INVENTORY_READ) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvCustody"][];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/institutions/{institutionId}/inventory/custodies/{custodyId}/movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Libro de una custodia con saldo corrido (INVENTORY_READ) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                    custodyId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvCustodyMovement"][];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/institutions/{institutionId}/inventory/custodies/{custodyId}/adoptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Adopciones historicas de una custodia con su neto corregido (INVENTORY_READ) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                    custodyId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvCustodyAdoption"][];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/institutions/{institutionId}/inventory/custodies/historical-pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Entregas historicas de un vacunador aun sin adoptar (INVENTORY_READ) */
+        get: {
+            parameters: {
+                query: {
+                    vaccinatorId: string;
+                };
+                header?: never;
+                path: {
+                    institutionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvPendingHistorical"][];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/institutions/{institutionId}/inventory/custodies/adoptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Adoptar el residuo de una entrega historica (INVENTORY_WRITE)
+         * @description Una sola vez por entrega e inmutable. vials entre 0 y el residuo (recibido menos novedades); si es menor, note es obligatoria. Una entrega con motivos de revision no se adopta.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["InvAdoptionRequest"];
+                };
+            };
+            responses: {
+                /** @description Creado (o reintento identico) */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvCustodyAdoption"];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                /** @description Conflicto con datos existentes (INVENTORY_CONFLICT) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/institutions/{institutionId}/inventory/custodies/adoptions/{adoptionId}/corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Corregir una adopcion con un movimiento trazable (INVENTORY_WRITE)
+         * @description No edita la adopcion: registra ADOPTION_CORRECTION_IN/OUT con motivo. El neto queda entre 0 y el residuo registrado al adoptar.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                    adoptionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["InvAdoptionCorrectionRequest"];
+                };
+            };
+            responses: {
+                /** @description Creado (o reintento identico) */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvCustodyAdoption"];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                /** @description Conflicto con datos existentes (INVENTORY_CONFLICT) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/institutions/{institutionId}/inventory/my-custody": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mi custodia, la del vacunador autenticado (ATTENTION_CREATE) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvCustody"][];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/institutions/{institutionId}/inventory/my-custody/{custodyId}/movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Libro de una custodia propia (ATTENTION_CREATE) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                    custodyId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvCustodyMovement"][];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/institutions/{institutionId}/inventory/delivery-acts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Actas de entrega recientes, sin lineas (INVENTORY_READ) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvDeliveryAct"][];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        /**
+         * Acta de entrega con varios lotes, todo o nada (INVENTORY_WRITE)
+         * @description Cada linea crea una entrega con su despacho; si una no puede despacharse no sale ningun lote. Reintento con el mismo id devuelve el acta.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["InvDeliveryActRequest"];
+                };
+            };
+            responses: {
+                /** @description Creado (o reintento identico) */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvDeliveryAct"];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                /** @description Conflicto con datos existentes (INVENTORY_CONFLICT) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/institutions/{institutionId}/inventory/delivery-acts/{actId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Acta de entrega con sus lineas (INVENTORY_READ) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                    actId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvDeliveryAct"];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/institutions/{institutionId}/inventory/depot/lots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lotes con saldos disponible, en cuarentena, en transito y en custodia (INVENTORY_READ) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvDepotLot"][];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/institutions/{institutionId}/inventory/depot/lots/{lotId}/kardex": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Kardex del lote con saldo corrido (INVENTORY_READ) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                    lotId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvDepotMovement"][];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/institutions/{institutionId}/inventory/depot/expiry-alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lotes vencidos o por vencer con frascos en cualquier saldo (INVENTORY_READ) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvDepotLot"][];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/institutions/{institutionId}/inventory/depot/expiry-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Umbrales de alerta de vencimiento en dias (INVENTORY_READ) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvExpirySettings"];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/institutions/{institutionId}/inventory/depot/intakes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ingresos documentados (INVENTORY_READ) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvIntakeSummary"][];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        /** Registrar ingreso documentado con todas sus lineas en una transaccion (INVENTORY_WRITE) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["InvIntakeRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvIntake"];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/institutions/{institutionId}/inventory/depot/intakes/{intakeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detalle de un ingreso (INVENTORY_READ) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                    intakeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvIntake"];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/institutions/{institutionId}/inventory/depot/write-offs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Baja de frascos disponibles o en cuarentena (INVENTORY_WRITE) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["InvWriteOffRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvDepotMovement"];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/institutions/{institutionId}/inventory/depot/quarantines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pasar frascos disponibles a cuarentena (INVENTORY_WRITE) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["InvQuarantineRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvDepotMovement"];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/institutions/{institutionId}/inventory/depot/quarantine-releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Liberar frascos de cuarentena con soporte (INVENTORY_WRITE) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["InvReleaseRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvDepotMovement"];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/institutions/{institutionId}/inventory/depot/quarantined-returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Devoluciones confirmadas en cuarentena sin incorporar (INVENTORY_READ) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvQuarantinedReturn"][];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        /** Incorporar una devolucion confirmada en cuarentena al saldo en cuarentena (INVENTORY_WRITE) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["InvQuarantinedReturnRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvDepotMovement"];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/institutions/{institutionId}/inventory/depot/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Conteos fisicos (INVENTORY_READ) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvCountSummary"][];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        /** Iniciar conteo fisico; solo uno abierto por institucion (INVENTORY_WRITE) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["InvStartCountRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvCount"];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/institutions/{institutionId}/inventory/depot/counts/{countId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detalle del conteo (INVENTORY_READ) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                    countId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvCount"];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/institutions/{institutionId}/inventory/depot/counts/{countId}/lines/{lotId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Registrar lo contado de un lote (INVENTORY_WRITE) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                    countId: string;
+                    lotId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["InvCountLineRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvCount"];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/institutions/{institutionId}/inventory/depot/counts/{countId}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cerrar conteo y generar ajustes (INVENTORY_WRITE) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                    countId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["InvCloseCountRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvCount"];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/institutions/{institutionId}/inventory/depot/counts/{countId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancelar conteo abierto (INVENTORY_WRITE) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                    countId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvCount"];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                409: components["responses"]["Conflict"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4343,6 +5897,471 @@ export interface components {
             /** Format: uuid */
             id: string;
         };
+        /** @description VaccineStorageConditionService.Condition. defined es falso si el biologico es especial y su rango no esta definido. */
+        VaccineStorageCondition: {
+            /** Format: uuid */
+            vaccineId: string;
+            vaccineName: string;
+            /** @enum {string} */
+            mode: "STANDARD" | "SPECIAL";
+            minCelsius: number | null;
+            maxCelsius: number | null;
+            source: string | null;
+            defined: boolean;
+            /** Format: uuid */
+            updatedBy: string | null;
+            /** Format: date-time */
+            updatedAt: string | null;
+        };
+        VaccineStorageConditions: {
+            defaultMinCelsius: number;
+            defaultMaxCelsius: number;
+            vaccines: components["schemas"]["VaccineStorageCondition"][];
+        };
+        VaccineStorageConditionRequest: {
+            /** @enum {string} */
+            mode: "STANDARD" | "SPECIAL";
+            minCelsius?: number | null;
+            maxCelsius?: number | null;
+            source?: string | null;
+        };
+        /** @description CustodyLedgerService.Custody. heldVials son frascos cerrados registrados en el libro (aun no descuenta consumo clinico). complete es falso si hay entregas historicas sin adoptar; su residuo no esta en heldVials y no debe leerse como cero. */
+        InvCustody: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            vaccinatorId: string;
+            vaccinatorName: string;
+            /** Format: uuid */
+            lotId: string;
+            /** Format: uuid */
+            vaccineId: string;
+            vaccineName: string;
+            lotNumber: string;
+            /** Format: date */
+            expiresOn: string;
+            dosesPerVial: number;
+            heldVials: number;
+            /** @description Devoluciones declaradas aun no confirmadas en deposito */
+            returnsInTransitVials: number;
+            inTransitToVaccinatorVials: number;
+            unadoptedAssignments: number;
+            complete: boolean;
+            /** Format: date-time */
+            lastMovementAt: string | null;
+        };
+        InvCustodyMovement: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "RECEIPT_IN" | "RETURN_OUT" | "INCIDENT_OUT" | "HISTORICAL_OPENING" | "ADOPTION_CORRECTION_IN" | "ADOPTION_CORRECTION_OUT";
+            vials: number;
+            signedVials: number;
+            balanceAfter: number;
+            /** Format: uuid */
+            assignmentId: string;
+            /** Format: uuid */
+            receiptId: string | null;
+            /** Format: uuid */
+            custodyEventId: string | null;
+            /** Format: uuid */
+            adoptionId: string | null;
+            note: string | null;
+            /** Format: uuid */
+            recordedBy: string;
+            recordedByName: string;
+            /** Format: date-time */
+            recordedAt: string;
+        };
+        InvCustodyAdoption: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            assignmentId: string;
+            /** Format: uuid */
+            custodyId: string;
+            /** Format: uuid */
+            lotId: string;
+            /** Format: uuid */
+            vaccinatorId: string;
+            receivedVials: number;
+            declaredVials: number;
+            residueVials: number;
+            adoptedVials: number;
+            /** @description adoptedVials mas correcciones */
+            netAdoptedVials: number;
+            note: string | null;
+            /** Format: uuid */
+            adoptedBy: string;
+            /** Format: date-time */
+            adoptedAt: string;
+        };
+        /** @description residueVials es null si la entrega tiene motivos de revision (no se adopta hasta resolverlos). */
+        InvPendingHistorical: {
+            /** Format: uuid */
+            assignmentId: string;
+            /** Format: uuid */
+            lotId: string;
+            vaccineName: string;
+            lotNumber: string;
+            /** Format: date */
+            expiresOn: string;
+            /** Format: date-time */
+            dispatchedAt: string;
+            status: string;
+            dispatchedVials: number;
+            receivedVials: number;
+            declaredVials: number;
+            residueVials: number | null;
+            reviewReasons: string[];
+        };
+        InvAdoptionRequest: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            assignmentId: string;
+            vials: number;
+            note?: string | null;
+        };
+        InvAdoptionCorrectionRequest: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            direction: "IN" | "OUT";
+            vials: number;
+            note: string;
+        };
+        InvDeliveryActLine: {
+            /** Format: uuid */
+            assignmentId: string;
+            /** Format: uuid */
+            lotId: string;
+            vaccineName: string;
+            lotNumber: string;
+            /** Format: date */
+            expiresOn: string;
+            dosesPerVial: number;
+            vials: number;
+            receivedVials: number;
+            status: string;
+        };
+        InvDeliveryAct: {
+            /** Format: uuid */
+            id: string;
+            number: number;
+            /** Format: uuid */
+            vaccinatorId: string;
+            vaccinatorName: string;
+            /** Format: uuid */
+            campaignId: string | null;
+            campaignName: string | null;
+            note: string;
+            /** Format: date-time */
+            deliveredAt: string;
+            /** Format: uuid */
+            recordedBy: string;
+            recordedByName: string;
+            /** Format: date-time */
+            recordedAt: string;
+            totalVials: number;
+            lines: components["schemas"]["InvDeliveryActLine"][];
+        };
+        InvDeliveryActRequest: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            vaccinatorId: string;
+            /** Format: uuid */
+            campaignId?: string | null;
+            /** Format: date-time */
+            deliveredAt: string;
+            note: string;
+            lines: {
+                /** Format: uuid */
+                lotId: string;
+                vials: number;
+            }[];
+        };
+        /** @description DepotService.DepotLot. inCustodyVials es la suma de los saldos de custodia (aun sin consumo clinico). returnsInTransitVials son devoluciones declaradas sin confirmar. unadoptedAssignments > 0 indica custodia incompleta. expiryLevel EXPIRED, WITHIN_<dias> o null. */
+        InvDepotLot: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            vaccineId: string;
+            vaccineName: string;
+            manufacturer: string;
+            lotNumber: string;
+            /** Format: date */
+            expiresOn: string;
+            dosesPerVial: number;
+            availableVials: number;
+            quarantinedVials: number;
+            inTransitVials: number;
+            inCustodyVials: number;
+            daysToExpiry: number;
+            expiryLevel: string | null;
+            returnsInTransitVials: number;
+            unadoptedAssignments: number;
+        };
+        /** @description DepotService.DepotMovement. balance AVAILABLE o QUARANTINE. availableAfter/quarantinedAfter son el saldo corrido en el kardex y el saldo actual al registrar. */
+        InvDepotMovement: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            lotId: string;
+            /** @enum {string} */
+            kind: "ENTRY" | "DISPATCH" | "RETURN" | "DEPOT_CORRECTION" | "WRITE_OFF" | "QUARANTINE_IN" | "QUARANTINE_RELEASE" | "QUARANTINE_RETURN" | "ADJUSTMENT_IN" | "ADJUSTMENT_OUT";
+            /** @enum {string} */
+            balance: "AVAILABLE" | "QUARANTINE";
+            vials: number;
+            reason: string | null;
+            note: string;
+            evidence: string | null;
+            /** Format: date-time */
+            occurredAt: string;
+            /** Format: uuid */
+            recordedBy: string;
+            /** Format: date-time */
+            recordedAt: string;
+            availableAfter: number;
+            quarantinedAfter: number;
+        };
+        InvExpirySettings: {
+            alertDays: number[];
+        };
+        InvNewLotRequest: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            vaccineId: string;
+            manufacturer: string;
+            lotNumber: string;
+            /** Format: date */
+            expiresOn: string;
+            dosesPerVial: number;
+        };
+        /** @description Indicar lotId (lote existente) o newLot (lote nuevo), no ambos. */
+        InvIntakeLineRequest: {
+            /** Format: uuid */
+            movementId: string;
+            /** Format: uuid */
+            lotId?: string;
+            newLot?: components["schemas"]["InvNewLotRequest"];
+            vials: number;
+        };
+        /** @description El rango es la condicion de conservacion comun de los biologicos del ingreso (no se mezclan condiciones; un biologico especial sin condicion definida se rechaza). Si arrivalTemperature esta fuera del rango, temperatureDecision (ACCEPTED con note, o QUARANTINED) es obligatoria. */
+        InvIntakeRequest: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            source: "SECRETARIA_SALUD" | "MINISTERIO" | "COMPRA" | "TRASLADO" | "DONACION" | "OTRO";
+            supplier: string;
+            documentNumber?: string | null;
+            /** Format: date-time */
+            receivedAt: string;
+            arrivalTemperature?: number | null;
+            /** @enum {string|null} */
+            temperatureDecision?: "ACCEPTED" | "QUARANTINED" | null;
+            note?: string | null;
+            lines: components["schemas"]["InvIntakeLineRequest"][];
+        };
+        InvIntakeLine: {
+            /** Format: uuid */
+            movementId: string;
+            /** Format: uuid */
+            lotId: string;
+            vaccineName: string;
+            manufacturer: string;
+            lotNumber: string;
+            /** Format: date */
+            expiresOn: string;
+            dosesPerVial: number;
+            vials: number;
+            /** @enum {string} */
+            balance: "AVAILABLE" | "QUARANTINE";
+        };
+        /** @description DepotService.IntakeView. warnings solo se informa al registrar. */
+        InvIntake: {
+            /** Format: uuid */
+            id: string;
+            source: string;
+            supplier: string;
+            documentNumber: string | null;
+            /** Format: date-time */
+            receivedAt: string;
+            arrivalTemperature: number | null;
+            temperatureDecision: string | null;
+            /** @description Rango de conservacion aplicado al ingreso */
+            appliedMinCelsius: number | null;
+            appliedMaxCelsius: number | null;
+            note: string | null;
+            /** Format: uuid */
+            recordedBy: string;
+            /** Format: date-time */
+            recordedAt: string;
+            totalVials: number;
+            lines: components["schemas"]["InvIntakeLine"][];
+            warnings: string[];
+        };
+        InvIntakeSummary: {
+            /** Format: uuid */
+            id: string;
+            source: string;
+            supplier: string;
+            documentNumber: string | null;
+            /** Format: date-time */
+            receivedAt: string;
+            arrivalTemperature: number | null;
+            temperatureDecision: string | null;
+            /** Format: uuid */
+            recordedBy: string;
+            lineCount: number;
+            totalVials: number;
+        };
+        /** @description reason EXPIRED solo si el lote ya vencio. */
+        InvWriteOffRequest: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            lotId: string;
+            /** @enum {string} */
+            balance: "AVAILABLE" | "QUARANTINE";
+            vials: number;
+            /** @enum {string} */
+            reason: "EXPIRED" | "BROKEN" | "COLD_CHAIN" | "LOST" | "OTHER";
+            note: string;
+            evidence?: string | null;
+            /** Format: date-time */
+            occurredAt: string;
+        };
+        InvQuarantineRequest: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            lotId: string;
+            vials: number;
+            /** @enum {string} */
+            reason: "COLD_CHAIN" | "DAMAGE" | "QUALITY_ALERT" | "OTHER";
+            note: string;
+            /** Format: date-time */
+            occurredAt: string;
+        };
+        InvReleaseRequest: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            lotId: string;
+            vials: number;
+            evidence: string;
+            note: string;
+            /** Format: date-time */
+            occurredAt: string;
+        };
+        InvQuarantinedReturn: {
+            /** Format: uuid */
+            eventId: string;
+            /** Format: uuid */
+            assignmentId: string;
+            /** Format: uuid */
+            lotId: string;
+            vaccineName: string;
+            lotNumber: string;
+            /** Format: date */
+            expiresOn: string;
+            vials: number;
+            /** Format: uuid */
+            confirmedBy: string;
+            /** Format: date-time */
+            confirmedAt: string;
+            confirmationNote: string;
+        };
+        InvQuarantinedReturnRequest: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            custodyEventId: string;
+            note: string;
+        };
+        /** @description stale indica que el lote tuvo movimientos despues de contarlo y debe recontarse. */
+        InvCountLine: {
+            /** Format: uuid */
+            lotId: string;
+            vaccineName: string;
+            manufacturer: string;
+            lotNumber: string;
+            /** Format: date */
+            expiresOn: string;
+            currentAvailable: number;
+            currentQuarantined: number;
+            expectedAvailable: number | null;
+            expectedQuarantined: number | null;
+            countedAvailable: number | null;
+            countedQuarantined: number | null;
+            /** Format: uuid */
+            countedBy: string | null;
+            /** Format: date-time */
+            countedAt: string | null;
+            stale: boolean;
+        };
+        InvCount: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            vaccineId: string | null;
+            /** @enum {string} */
+            status: "OPEN" | "CLOSED" | "CANCELLED";
+            note: string | null;
+            /** Format: uuid */
+            startedBy: string;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: uuid */
+            finishedBy: string | null;
+            /** Format: date-time */
+            finishedAt: string | null;
+            lines: components["schemas"]["InvCountLine"][];
+            adjustments: components["schemas"]["InvDepotMovement"][];
+        };
+        InvCountSummary: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            vaccineId: string | null;
+            /** @enum {string} */
+            status: "OPEN" | "CLOSED" | "CANCELLED";
+            /** Format: uuid */
+            startedBy: string;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: uuid */
+            finishedBy: string | null;
+            /** Format: date-time */
+            finishedAt: string | null;
+            lineCount: number;
+            countedLines: number;
+            adjustmentCount: number;
+        };
+        InvStartCountRequest: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            vaccineId?: string | null;
+            note?: string | null;
+        };
+        InvCountLineRequest: {
+            countedAvailable: number;
+            countedQuarantined: number;
+        };
+        InvCountDecision: {
+            /** Format: uuid */
+            lotId: string;
+            /** @enum {string} */
+            reason: "RECORDING_ERROR" | "UNRECORDED_LOSS" | "UNRECORDED_ENTRY" | "OTHER";
+            note: string;
+        };
+        InvCloseCountRequest: {
+            decisions?: components["schemas"]["InvCountDecision"][];
+        };
         /** @description InventoryService.Lot */
         InvLot: {
             /** Format: uuid */
@@ -4357,7 +6376,7 @@ export interface components {
             dosesPerVial: number;
             availableVials: number;
         };
-        /** @description InventoryService.MovementView. kind ENTRY, DISPATCH, RETURN o DEPOT_CORRECTION */
+        /** @description InventoryService.MovementView. kind ENTRY, DISPATCH, RETURN, DEPOT_CORRECTION, WRITE_OFF, QUARANTINE_IN, QUARANTINE_RELEASE, QUARANTINE_RETURN, ADJUSTMENT_IN o ADJUSTMENT_OUT */
         InvMovement: {
             /** Format: uuid */
             id: string;

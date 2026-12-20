@@ -57,12 +57,20 @@ spring:
 # --- Edge Functions de Supabase (aprovisionamiento de identidad) ---
 app:
   auth-functions-url: ${AUTH_FUNCTIONS_URL}
-  # Funcionalidades disponibles por defecto; conservan sus permisos y controles.
+  # Inventario y custodia disponibles por defecto; conservan sus permisos y controles.
+  # Reservas por instalacion y claves de dispositivo son experimentales: no tienen
+  # cliente ni procedimiento de liberacion (docs/trazabilidad-biologicos/09 y 16).
   inventory:
     api-enabled: true
     custody-workflow-enabled: true
-    reservations-enabled: true
-    installation-keys-enabled: true
+    reservations-enabled: false
+    installation-keys-enabled: false
+    # Deposito institucional (doc 17). Fuera del rango se exige aceptar con
+    # justificacion o ingresar a cuarentena. Umbrales de alerta en dias.
+    intake:
+      temperature-min: 2.0
+      temperature-max: 8.0
+    expiry-alert-days: 90,60,30
 
   # La politica de privacidad geografica sigue pendiente para datos de produccion.
   geography:

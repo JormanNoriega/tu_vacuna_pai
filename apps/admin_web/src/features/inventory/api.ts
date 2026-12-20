@@ -3,7 +3,9 @@ import { api, unwrap } from '../../api/client'
 import { rawJson } from '../../api/raw'
 import type {
   Assignment, Campaign, Conciliation, CustodyEvent, CustodyWorkflow, DepotRegularization,
-  DifferenceResolution, Lot, Movement, Participant, PendingClinicalLot, PendingFollowUp,
+  DepotLot, DepotMovement, DifferenceResolution, Intake, IntakeSummary, InventoryCount, CountSummary,
+  Lot, Movement, Participant, PendingClinicalLot, PendingFollowUp, QuarantinedReturn,
+  Custody, CustodyAdoption, CustodyMovement, DeliveryAct, PendingHistorical,
 } from './types'
 
 const base = (institutionId: string) => `/institutions/${encodeURIComponent(institutionId)}/inventory`
@@ -45,6 +47,48 @@ export const useDepotRegularizations = (i: string, r: string) =>
 export const useCustodyWorkflow = (i: string, a: string) =>
   useInv(i, ['workflow', a], () =>
     unwrap<CustodyWorkflow>(api.GET('/institutions/{institutionId}/inventory/assignments/{assignmentId}/custody-workflow', PA(i, a))))
+
+// Depósito institucional (etapa 1).
+export const useDepotLots = (i: string) =>
+  useInv(i, ['depot', 'lots'], () => unwrap<DepotLot[]>(api.GET('/institutions/{institutionId}/inventory/depot/lots', P(i))))
+export const useExpiryAlerts = (i: string) =>
+  useInv(i, ['depot', 'expiry-alerts'], () => unwrap<DepotLot[]>(api.GET('/institutions/{institutionId}/inventory/depot/expiry-alerts', P(i))))
+export const useKardex = (i: string, lotId: string) =>
+  useInv(i, ['depot', 'kardex', lotId], () =>
+    unwrap<DepotMovement[]>(api.GET('/institutions/{institutionId}/inventory/depot/lots/{lotId}/kardex', { params: { path: { institutionId: i, lotId } } })))
+export const useIntakes = (i: string) =>
+  useInv(i, ['depot', 'intakes'], () => unwrap<IntakeSummary[]>(api.GET('/institutions/{institutionId}/inventory/depot/intakes', P(i))))
+export const useIntake = (i: string, intakeId: string) =>
+  useInv(i, ['depot', 'intake', intakeId], () =>
+    unwrap<Intake>(api.GET('/institutions/{institutionId}/inventory/depot/intakes/{intakeId}', { params: { path: { institutionId: i, intakeId } } })))
+export const useQuarantinedReturns = (i: string) =>
+  useInv(i, ['depot', 'quarantined-returns'], () =>
+    unwrap<QuarantinedReturn[]>(api.GET('/institutions/{institutionId}/inventory/depot/quarantined-returns', P(i))))
+export const useCounts = (i: string) =>
+  useInv(i, ['depot', 'counts'], () => unwrap<CountSummary[]>(api.GET('/institutions/{institutionId}/inventory/depot/counts', P(i))))
+export const useCount = (i: string, countId: string) =>
+  useInv(i, ['depot', 'count', countId], () =>
+    unwrap<InventoryCount>(api.GET('/institutions/{institutionId}/inventory/depot/counts/{countId}', { params: { path: { institutionId: i, countId } } })))
+
+// Custodia por vacunador y lote, adopción histórica y actas (etapa 2).
+const PC = (institutionId: string, custodyId: string) => ({ params: { path: { institutionId, custodyId } } })
+export const useCustodies = (i: string) =>
+  useInv(i, ['custodies'], () => unwrap<Custody[]>(api.GET('/institutions/{institutionId}/inventory/custodies', P(i))))
+export const useCustodyMovements = (i: string, custodyId: string) =>
+  useInv(i, ['custodies', custodyId, 'movements'], () =>
+    unwrap<CustodyMovement[]>(api.GET('/institutions/{institutionId}/inventory/custodies/{custodyId}/movements', PC(i, custodyId))))
+export const useCustodyAdoptions = (i: string, custodyId: string) =>
+  useInv(i, ['custodies', custodyId, 'adoptions'], () =>
+    unwrap<CustodyAdoption[]>(api.GET('/institutions/{institutionId}/inventory/custodies/{custodyId}/adoptions', PC(i, custodyId))))
+export const usePendingHistorical = (i: string, vaccinatorId: string) =>
+  useInv(i, ['custodies', 'historical-pending', vaccinatorId], () =>
+    unwrap<PendingHistorical[]>(api.GET('/institutions/{institutionId}/inventory/custodies/historical-pending',
+      { params: { path: { institutionId: i }, query: { vaccinatorId } } })))
+export const useDeliveryActs = (i: string) =>
+  useInv(i, ['delivery-acts'], () => unwrap<DeliveryAct[]>(api.GET('/institutions/{institutionId}/inventory/delivery-acts', P(i))))
+export const useDeliveryAct = (i: string, actId: string) =>
+  useInv(i, ['delivery-acts', actId], () =>
+    unwrap<DeliveryAct>(api.GET('/institutions/{institutionId}/inventory/delivery-acts/{actId}', { params: { path: { institutionId: i, actId } } })))
 
 /**
  * Escritura de inventario. El cuerpo lleva su propio UUID (id/movementId/operationId)

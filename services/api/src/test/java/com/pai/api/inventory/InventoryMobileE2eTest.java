@@ -63,6 +63,7 @@ class InventoryMobileE2eTest {
   @EnableTransactionManagement
   @Import({InventoryController.class, CampaignController.class, CustodyEventController.class, InventoryService.class, CampaignService.class, CustodyEventService.class,
       com.pai.api.inventory.service.InventoryReceiptWorkflow.class,
+      com.pai.api.inventory.service.CustodyLedgerService.class, com.pai.api.inventory.service.CustodyEventWorkflow.class,
       com.pai.api.inventory.service.CustodyWorkflowService.class,
       com.pai.api.inventory.controller.CustodyWorkflowController.class, DataScope.class, PermissionGuard.class,
       AuthorizationService.class, SecurityConfig.class, ActiveUserAuthenticationConverter.class,
@@ -139,6 +140,8 @@ class InventoryMobileE2eTest {
           + "confirmed_at TIMESTAMP WITH TIME ZONE, confirmation_note VARCHAR)");
       db.execute("CREATE TABLE app.inventory_installation_reservations (id UUID PRIMARY KEY, institution_id UUID, "
           + "assignment_id UUID, vial_count INT)");
+      new org.springframework.jdbc.datasource.init.ResourceDatabasePopulator(
+          new org.springframework.core.io.ClassPathResource("inventory/custody_ledger_h2.sql")).execute(db.getDataSource());
       UUID role = UUID.randomUUID();
       db.update("INSERT INTO app.vaccines VALUES (?, 'Vacuna prueba')", VACCINE);
       db.update("INSERT INTO app.users VALUES (?, ?, 'ACTIVE')", VACCINATOR, INST);

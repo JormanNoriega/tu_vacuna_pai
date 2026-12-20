@@ -2,15 +2,15 @@ import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { ArrowRight, CalendarCheck, Syringe, UserCheck, Users } from 'lucide-react'
-import { useLots } from '../inventory/api'
-import { summarizeLots, type LotAlertKind } from '../inventory/lotSummary'
+import { useExpiryAlerts } from '../inventory/api'
+import type { DepotLot } from '../inventory/types'
 import { api, unwrap, type Schemas } from '../../api/client'
 import { useSignedIn } from '../../auth/SignedInContext'
 import { isSuperAdmin } from '../../auth/roles'
 import { Button } from '../../components/Button'
 import { PageHeader } from '../../components/PageHeader'
 import { StatTile } from '../../components/StatTile'
-import { Card, CardHeader, EmptyState, ErrorBanner, Pill, Table, type Tone } from '../../components/ui'
+import { Card, CardHeader, EmptyState, ErrorBanner, Pill, Table } from '../../components/ui'
 import { dayRangeToInstants, formatDate, formatDateTime, toInputDate } from '../../lib/dates'
 import { useUsers } from '../users/api'
 
@@ -112,50 +112,59 @@ export function HomePage() {
   )
 }
 
-const alertStyle: Record<LotAlertKind, { label: string; tone: Tone; text: (vials: number, date: string) => string }> = {
-  expired: { label: 'Vencido', tone: 'critical', text: (v, d) => `${v} frascos en depósito vencieron el ${d}.` },
-  expiring: { label: 'Por vencer', tone: 'warning', text: (v, d) => `${v} frascos vencen el ${d}. Priorizar su uso.` },
-  empty: { label: 'Sin existencias', tone: 'neutral', text: (_v, d) => `Lote vigente hasta el ${d} sin frascos en depósito.` },
+/** Frascos de un lote por ubicación, para explicar dónde está lo que vence. */
+function whereText(lot: DepotLot): string {
+  const parts = [
+    lot.availableVials > 0 && `${lot.availableVials} disponibles`,
+    lot.quarantinedVials > 0 && `${lot.quarantinedVials} en cuarentena`,
+    lot.inTransitVials > 0 && `${lot.inTransitVials} en tránsito`,
+    lot.inCustodyVials > 0 && `${lot.inCustodyVials} con vacunadores`,
+  ].filter(Boolean)
+  return parts.join(' · ')
 }
 
-/** Alertas de lotes del depósito; si el rol no puede consultar inventario, el panel no se muestra. */
+/**
+ * Lotes vencidos o por vencer (umbrales del servidor) que aún tienen frascos en depósito,
+ * cuarentena, tránsito o con vacunadores. Si el rol no puede consultar inventario, no se muestra.
+ */
 function InventoryAlerts({ institutionId }: { institutionId: string }) {
-  const lots = useLots(institutionId)
-  const today = toInputDate(new Date())
-  const alerts = useMemo(() => (lots.data ? summarizeLots(lots.data, today).alerts : []), [lots.data, today])
-  if (lots.isError) return null
+  const alerts = useExpiryAlerts(institutionId)
+  if (alerts.isError) return null
+  const rows = alerts.data ?? []
   return (
     <Card className="p-0">
       <CardHeader
-        title="Alertas de inventario"
+        title="Vencimientos"
         actions={
           <Link to="/inventario" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
-            Ver todas <ArrowRight size={14} aria-hidden />
+            Ver inventario <ArrowRight size={14} aria-hidden />
           </Link>
         }
       />
-      {lots.isPending ? (
+      {alerts.isPending ? (
         <EmptyState>Cargando…</EmptyState>
-      ) : alerts.length === 0 ? (
-        <EmptyState>Sin lotes vencidos, por vencer ni agotados.</EmptyState>
+      ) : rows.length === 0 ? (
+        <EmptyState>Sin lotes vencidos ni por vencer con frascos.</EmptyState>
       ) : (
         <ul className="divide-y divide-line">
-          {alerts.slice(0, 5).map(({ lot, kind }) => {
-            const style = alertStyle[kind]
+          {rows.slice(0, 5).map((lot) => {
+            const expired = lot.expiryLevel === 'EXPIRED'
             return (
               <li key={lot.id} className="px-5 py-3">
                 <div className="flex items-start justify-between gap-3">
                   <p className="text-sm font-semibold text-ink">{lot.vaccineName}</p>
-                  <Pill tone={style.tone}>{style.label}</Pill>
+                  <Pill tone={expired ? 'critical' : lot.daysToExpiry <= 30 ? 'critical' : 'warning'}>
+                    {expired ? 'Vencido' : `${lot.daysToExpiry} días`}
+                  </Pill>
                 </div>
-                <p className="mt-0.5 font-mono text-xs text-muted">Lote {lot.lotNumber}</p>
-                <p className="mt-1 text-[13px] text-muted">{style.text(lot.availableVials, formatDate(lot.expiresOn))}</p>
+                <p className="mt-0.5 font-mono text-xs text-muted">Lote {lot.lotNumber} · vence {formatDate(lot.expiresOn)}</p>
+                <p className="mt-1 text-[13px] text-muted">{whereText(lot)}{expired ? '. Dar de baja o recoger.' : '. Priorizar su uso.'}</p>
               </li>
             )
           })}
         </ul>
       )}
-      {alerts.length > 5 && <p className="border-t border-line px-5 py-3 text-xs text-muted">{alerts.length - 5} alertas más en Inventario.</p>}
+      {rows.length > 5 && <p className="border-t border-line px-5 py-3 text-xs text-muted">{rows.length - 5} lotes más en Inventario.</p>}
     </Card>
   )
 }

@@ -255,8 +255,15 @@ public class InventoryService {
     if (rows.isEmpty()) throw new IllegalArgumentException("Institucion no encontrada.");
   }
 
-  /** El bloqueo institucional serializa nuevas creaciones y sus reintentos. */
-  private boolean validateOrInsertLot(UUID actor, UUID institutionId, UUID id, UUID vaccineId,
+  /**
+   * El bloqueo institucional serializa nuevas creaciones y sus reintentos.
+   *
+   * <p>No autoriza: el llamador ya verificó el permiso y bloqueó la institución.
+   * {@link DepotService} la reutiliza para crear lotes dentro de un ingreso documentado.
+   *
+   * @return {@code true} si el lote ya existía con los mismos datos
+   */
+  public boolean validateOrInsertLot(UUID actor, UUID institutionId, UUID id, UUID vaccineId,
       String manufacturer, String lotNumber, LocalDate expiresOn, int dosesPerVial) {
     Objects.requireNonNull(id, "id");
     Objects.requireNonNull(vaccineId, "vaccineId");
@@ -277,6 +284,7 @@ public class InventoryService {
         throw new IllegalArgumentException("Identificador de lote usado con datos diferentes.");
       return true;
     }
+    requireVaccineEnabled(institutionId, vaccineId);
     db.update("INSERT INTO app.inventory_lots (id, institution_id, vaccine_id, manufacturer, "
         + "lot_number, expires_on, doses_per_vial, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         id, institutionId, vaccineId, maker, number, expiresOn, dosesPerVial, actor);
@@ -292,6 +300,21 @@ public class InventoryService {
         + "AND l.expires_on = p.expires_on) = 1",
         id, institutionId, vaccineId, number, maker, expiresOn);
     return false;
+  }
+
+  /**
+   * H4: solo se ingresa stock de vacunas activas en el catálogo y habilitadas en la institución.
+   * Lo usan todas las vías de ingreso (web y móvil); no autoriza por sí misma.
+   *
+   * @throws IllegalArgumentException si la vacuna no existe, está inactiva o no está habilitada
+   */
+  public void requireVaccineEnabled(UUID institutionId, UUID vaccineId) {
+    var rows = db.query("SELECT v.is_active, iv.is_enabled FROM app.vaccines v "
+            + "LEFT JOIN app.institution_vaccines iv ON iv.vaccine_id = v.id AND iv.institution_id = ? "
+            + "WHERE v.id = ?",
+        (rs, n) -> rs.getBoolean("is_active") && rs.getBoolean("is_enabled"), institutionId, vaccineId);
+    if (rows.isEmpty() || !rows.getFirst())
+      throw new IllegalArgumentException("La vacuna no está activa o no está habilitada en la institución.");
   }
 
   private record StoredLot(UUID vaccineId, String manufacturer, String lotNumber,
@@ -735,6 +758,8 @@ public class InventoryService {
       checkMovement(existing, "ENTRY", lotId, null, vials, occurredAt, actor, reason);
       return;
     }
+    requireVaccineEnabled(institutionId, db.queryForObject(
+        "SELECT vaccine_id FROM app.inventory_lots WHERE institution_id = ? AND id = ?", UUID.class, institutionId, lotId));
     int updated = Math.addExact(available, vials);
     db.update("INSERT INTO app.inventory_movements (id, institution_id, lot_id, kind, vial_count, "
         + "occurred_at, recorded_by, note) VALUES (?, ?, ?, 'ENTRY', ?, ?, ?, ?)",

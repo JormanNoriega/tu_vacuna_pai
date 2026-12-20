@@ -151,3 +151,31 @@ export function useOptionMutations(scope: Scope, vaccineId: string) {
 
   return { save, importSuggested }
 }
+
+// Condición de conservación por biológico (catálogo global; doc 17, decisión 2).
+export type StorageCondition = Schemas['VaccineStorageCondition']
+export type StorageConditions = Schemas['VaccineStorageConditions']
+
+export function useStorageConditions(enabled = true) {
+  return useQuery({
+    queryKey: ['catalog', 'storage-conditions'],
+    queryFn: () => unwrap<StorageConditions>(api.GET('/catalogs/vaccines/storage-conditions')),
+    enabled,
+  })
+}
+
+export function useSaveStorageCondition() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ vaccineId, body }: { vaccineId: string; body: Schemas['VaccineStorageConditionRequest'] }) =>
+      unwrap<StorageCondition>(api.PUT('/catalogs/vaccines/{vaccineId}/storage-condition', { params: { path: { vaccineId } }, body })),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['catalog', 'storage-conditions'] }),
+  })
+}
+
+/** Texto corto de la condición, p. ej. «2 a 8 °C» o «Especial sin definir». */
+export function storageText(c: StorageCondition | undefined): string {
+  if (!c) return '—'
+  if (!c.defined) return 'Especial sin definir'
+  return `${c.minCelsius} a ${c.maxCelsius} °C${c.mode === 'SPECIAL' ? ' (especial)' : ''}`
+}

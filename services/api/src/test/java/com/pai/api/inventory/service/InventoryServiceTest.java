@@ -44,6 +44,12 @@ class InventoryServiceTest {
   private final UUID vaccine = UUID.randomUUID();
   private final Instant now = Instant.parse("2026-01-01T12:00:00Z");
 
+  private CustodyLedgerService ledger() {
+    new org.springframework.jdbc.datasource.init.ResourceDatabasePopulator(
+        new org.springframework.core.io.ClassPathResource("inventory/custody_ledger_h2.sql")).execute(db.getDataSource());
+    return new CustodyLedgerService(db, guard, new DataScope(), service);
+  }
+
   private CandidateReceiptOrchestrator candidateOrchestrator() {
     db.execute("ALTER TABLE app.inventory_lots ADD CONSTRAINT uq_candidate_lot UNIQUE(institution_id,id)");
     db.execute("ALTER TABLE app.inventory_assignments ADD CONSTRAINT uq_candidate_assignment UNIQUE(institution_id,lot_id,id)");
@@ -67,7 +73,8 @@ class InventoryServiceTest {
     db.execute("CREATE SCHEMA app");
     db.execute("CREATE TABLE app.institutions (id UUID PRIMARY KEY)");
     db.update("INSERT INTO app.institutions VALUES (?)", institution);
-    db.execute("CREATE TABLE app.vaccines (id UUID PRIMARY KEY, name VARCHAR)");
+    db.execute("CREATE TABLE app.vaccines (id UUID PRIMARY KEY, name VARCHAR, is_active BOOLEAN DEFAULT TRUE NOT NULL)");
+    db.execute("CREATE TABLE app.institution_vaccines (institution_id UUID, vaccine_id UUID, is_enabled BOOLEAN)");
     db.execute("CREATE TABLE app.users (id UUID PRIMARY KEY, institution_id UUID, status VARCHAR, full_name VARCHAR)");
     db.execute("CREATE TABLE app.roles (id UUID PRIMARY KEY, code VARCHAR)");
     db.execute("CREATE TABLE app.user_roles (user_id UUID, role_id UUID)");
@@ -107,7 +114,8 @@ class InventoryServiceTest {
         + "assignment_id UUID, vaccinator_id UUID, installation_id UUID, vial_count INT, created_by UUID, "
         + "created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP)");
     UUID role = UUID.randomUUID();
-    db.update("INSERT INTO app.vaccines VALUES (?, 'Vacuna de prueba')", vaccine);
+    db.update("INSERT INTO app.vaccines (id, name) VALUES (?, 'Vacuna de prueba')", vaccine);
+    db.update("INSERT INTO app.institution_vaccines VALUES (?, ?, TRUE)", institution, vaccine);
     db.update("INSERT INTO app.users VALUES (?, ?, 'ACTIVE', 'Vacunador')", vaccinator, institution);
     db.update("INSERT INTO app.roles VALUES (?, 'VACCINATOR')", role);
     db.update("INSERT INTO app.user_roles VALUES (?, ?)", vaccinator, role);
@@ -204,7 +212,7 @@ class InventoryServiceTest {
     db.execute("CREATE TABLE app.inventory_transfer_finalizations (id UUID PRIMARY KEY,institution_id UUID,"
         + "lot_id UUID,assignment_id UUID UNIQUE,kind VARCHAR,recorded_by UUID,note VARCHAR,"
         + "recorded_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP)");
-    var workflow = new InventoryReceiptWorkflow(service,new CustodyWorkflowService(db,guard,new DataScope(),true));
+    var workflow = new InventoryReceiptWorkflow(service,new CustodyWorkflowService(db,guard,new DataScope(),true),ledger());
     UUID assignment=UUID.randomUUID(),receipt=UUID.randomUUID();
     tx.executeWithoutResult(s->service.recordEntry(actor,institution,UUID.randomUUID(),lot,5,now,"Entrada"));
     tx.executeWithoutResult(s->service.dispatch(actor,institution,UUID.randomUUID(),assignment,lot,vaccinator,5,now,"Entrega"));
@@ -221,7 +229,7 @@ class InventoryServiceTest {
   void receiptRollsBackIfIntegratedFinalizationCannotBeStored() {
     db.execute("CREATE TABLE app.inventory_transfer_finalizations (id UUID PRIMARY KEY,institution_id UUID,"
         + "lot_id UUID,assignment_id UUID UNIQUE,kind VARCHAR,recorded_by UUID,note VARCHAR CHECK(length(note)=0))");
-    var workflow = new InventoryReceiptWorkflow(service,new CustodyWorkflowService(db,guard,new DataScope(),true));
+    var workflow = new InventoryReceiptWorkflow(service,new CustodyWorkflowService(db,guard,new DataScope(),true),ledger());
     UUID assignment=UUID.randomUUID(),receipt=UUID.randomUUID();
     tx.executeWithoutResult(s->service.recordEntry(actor,institution,UUID.randomUUID(),lot,5,now,"Entrada"));
     tx.executeWithoutResult(s->service.dispatch(actor,institution,UUID.randomUUID(),assignment,lot,vaccinator,5,now,"Entrega"));

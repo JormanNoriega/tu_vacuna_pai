@@ -100,6 +100,8 @@ class PostgresOfflineIntegrationTest {
         actor, actor + "@test.invalid", institution);
     db.update("INSERT INTO app.vaccines(id, name, code, category, max_doses, created_by, updated_by) "
         + "VALUES (?, 'Prueba', ?, 'TEST', 1, ?, ?)", vaccine, vaccine.toString(), actor, actor);
+    db.update("INSERT INTO app.institution_vaccines(institution_id, vaccine_id, is_enabled) VALUES (?, ?, true)",
+        institution, vaccine);
     var profile = mock(AuthorizedUser.class);
     var institutionProfile = mock(InstitutionEntity.class);
     when(institutionProfile.getId()).thenReturn(institution);
@@ -119,10 +121,30 @@ class PostgresOfflineIntegrationTest {
   void allMigrationsApplyAndValidateWithoutPendingChanges() {
     flyway.validate();
     assertThat(flyway.info().pending()).isEmpty();
-    assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("41");
+    // La versión aplicada debe ser la última migración del repositorio, sin fijar un número.
+    var latest = java.util.Arrays.stream(flyway.info().all())
+        .map(org.flywaydb.core.api.MigrationInfo::getVersion)
+        .max(Comparable::compareTo)
+        .orElseThrow();
+    assertThat(flyway.info().current().getVersion()).isEqualTo(latest);
     assertThat(flyway.migrate().migrationsExecuted).isZero();
     assertThat(db.queryForObject("SELECT relrowsecurity FROM pg_class "
         + "WHERE oid = 'app.clinical_provisional_lots'::regclass", Boolean.class)).isTrue();
+  }
+
+  @Test
+  void superAdminKeepsGlobalAdministrationButNotInstitutionalOperations() {
+    var granted = db.queryForList("SELECT p.code FROM app.role_permissions rp "
+        + "JOIN app.roles r ON r.id = rp.role_id JOIN app.permissions p ON p.id = rp.permission_id "
+        + "WHERE r.code = 'SUPER_ADMIN'", String.class);
+    assertThat(granted).contains("INSTITUTION_WRITE", "USER_READ", "USER_MANAGE",
+        "CATALOG_GLOBAL_READ", "CATALOG_GLOBAL_WRITE", "CATALOG_CONFIG_READ", "CATALOG_CONFIG_WRITE");
+    assertThat(granted).doesNotContain("PATIENT_READ", "PATIENT_WRITE", "ATTENTION_READ",
+        "ATTENTION_CREATE", "INVENTORY_READ", "INVENTORY_WRITE", "MERGE_RESOLVE");
+    var adminGranted = db.queryForList("SELECT p.code FROM app.role_permissions rp "
+        + "JOIN app.roles r ON r.id = rp.role_id JOIN app.permissions p ON p.id = rp.permission_id "
+        + "WHERE r.code = 'ADMIN_INSTITUTION'", String.class);
+    assertThat(adminGranted).contains("INVENTORY_READ", "INVENTORY_WRITE", "ATTENTION_READ");
   }
 
   private RegisterDoseRequest request(UUID declaration, String manufacturer) {

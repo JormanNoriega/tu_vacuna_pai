@@ -56,7 +56,8 @@ class DisposablePostgresInventoryTest {
 
     db.execute("CREATE SCHEMA app");
     db.execute("CREATE TABLE app.institutions (id UUID PRIMARY KEY)");
-    db.execute("CREATE TABLE app.vaccines (id UUID PRIMARY KEY, name TEXT NOT NULL)");
+    db.execute("CREATE TABLE app.vaccines (id UUID PRIMARY KEY, name TEXT NOT NULL, is_active BOOLEAN NOT NULL DEFAULT true)");
+    db.execute("CREATE TABLE app.institution_vaccines (institution_id UUID, vaccine_id UUID, is_enabled BOOLEAN)");
     db.execute("CREATE TABLE app.users (id UUID PRIMARY KEY, institution_id UUID, status TEXT, full_name TEXT)");
     db.execute("CREATE TABLE app.roles (id UUID PRIMARY KEY, code TEXT)");
     db.execute("CREATE TABLE app.user_roles (user_id UUID, role_id UUID)");
@@ -71,7 +72,8 @@ class DisposablePostgresInventoryTest {
     UUID historicalLot = UUID.randomUUID(), historicalReceived = UUID.randomUUID();
     UUID historicalTransit = UUID.randomUUID(), historicalMovement = UUID.randomUUID();
     db.update("INSERT INTO app.institutions VALUES (?)", institution);
-    db.update("INSERT INTO app.vaccines VALUES (?, ?)", vaccine, "Vacuna prueba aislada");
+    db.update("INSERT INTO app.vaccines (id, name) VALUES (?, ?)", vaccine, "Vacuna prueba aislada");
+    db.update("INSERT INTO app.institution_vaccines VALUES (?, ?, true)", institution, vaccine);
     db.update("INSERT INTO app.users VALUES (?, ?, 'ACTIVE', 'Administrador')", actor, institution);
     db.update("INSERT INTO app.users VALUES (?, ?, 'ACTIVE', 'Vacunador')", vaccinator, institution);
     db.update("INSERT INTO app.roles VALUES (?, 'VACCINATOR')", role);

@@ -163,7 +163,7 @@ public class InventoryController {
   @PreAuthorize("@authorization.hasPermission(authentication, 'ATTENTION_CREATE')")
   public VialTransfer.Assignment receive(Authentication auth, @PathVariable UUID institutionId,
       @PathVariable UUID assignmentId, @Valid @RequestBody ReceiveRequest request) {
-    return service.receive(ActorResolver.actorId(auth), institutionId, assignmentId, request.vials());
+    return receiptWorkflow.receiveComplete(ActorResolver.actorId(auth), institutionId, assignmentId, request.vials());
   }
 
   @PostMapping("/assignments/{assignmentId}/receipts")

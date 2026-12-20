@@ -268,11 +268,12 @@ class InventoryControllerTest {
     authorize("ATTENTION_CREATE");
     UUID assignment = UUID.randomUUID();
     UUID lot = UUID.randomUUID();
-    when(service.receive(actor, institution, assignment, 3)).thenReturn(
+    var workflow = context.getBean(com.pai.api.inventory.service.InventoryReceiptWorkflow.class);
+    when(workflow.receiveComplete(actor, institution, assignment, 3)).thenReturn(
         new VialTransfer.Assignment(assignment, institution, lot, actor, null, 3, VialTransfer.Status.RECEIVED));
     mvc.perform(post(base() + "/assignments/" + assignment + "/receive").principal(auth)
         .contentType(MediaType.APPLICATION_JSON).content("{\"vials\":3}"))
         .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("RECEIVED"));
-    verify(service).receive(actor, institution, assignment, 3);
+    verify(workflow).receiveComplete(actor, institution, assignment, 3);
   }
 }

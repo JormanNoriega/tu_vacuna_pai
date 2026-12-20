@@ -2210,6 +2210,922 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /catalogs/vaccines/storage-conditions:
+    get:
+      tags: [Catalog]
+      summary: Condicion de conservacion de cada biologico activo y rango predeterminado (CATALOG_GLOBAL_READ)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VaccineStorageConditions'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /catalogs/vaccines/{vaccineId}/storage-condition:
+    put:
+      tags: [Catalog]
+      summary: Definir la condicion de conservacion de un biologico (CATALOG_GLOBAL_WRITE)
+      description: STANDARD usa el rango predeterminado del deposito. SPECIAL sin rango deja el biologico pendiente de definir (bloquea ingresos); con rango exige la fuente.
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: vaccineId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VaccineStorageConditionRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VaccineStorageCondition'
+        '400':
+          description: Datos invalidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  # ------------------------------------------------------------- Deposito institucional (doc 17)
+  # ------------------------------------------------------------- Custodia por vacunador (doc 18)
+  /institutions/{institutionId}/inventory/custodies:
+    get:
+      tags: [Inventory]
+      summary: Custodias por vacunador y lote con saldo del libro (INVENTORY_READ)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InvCustody'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /institutions/{institutionId}/inventory/custodies/{custodyId}/movements:
+    get:
+      tags: [Inventory]
+      summary: Libro de una custodia con saldo corrido (INVENTORY_READ)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: custodyId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InvCustodyMovement'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /institutions/{institutionId}/inventory/custodies/{custodyId}/adoptions:
+    get:
+      tags: [Inventory]
+      summary: Adopciones historicas de una custodia con su neto corregido (INVENTORY_READ)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: custodyId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InvCustodyAdoption'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /institutions/{institutionId}/inventory/custodies/historical-pending:
+    get:
+      tags: [Inventory]
+      summary: Entregas historicas de un vacunador aun sin adoptar (INVENTORY_READ)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: vaccinatorId, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InvPendingHistorical'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /institutions/{institutionId}/inventory/custodies/adoptions:
+    post:
+      tags: [Inventory]
+      summary: Adoptar el residuo de una entrega historica (INVENTORY_WRITE)
+      description: 'Una sola vez por entrega e inmutable. vials entre 0 y el residuo (recibido menos novedades); si es menor, note es obligatoria. Una entrega con motivos de revision no se adopta.'
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvAdoptionRequest'
+      responses:
+        '201':
+          description: Creado (o reintento identico)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvCustodyAdoption'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Conflicto con datos existentes (INVENTORY_CONFLICT)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /institutions/{institutionId}/inventory/custodies/adoptions/{adoptionId}/corrections:
+    post:
+      tags: [Inventory]
+      summary: Corregir una adopcion con un movimiento trazable (INVENTORY_WRITE)
+      description: 'No edita la adopcion: registra ADOPTION_CORRECTION_IN/OUT con motivo. El neto queda entre 0 y el residuo registrado al adoptar.'
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: adoptionId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvAdoptionCorrectionRequest'
+      responses:
+        '201':
+          description: Creado (o reintento identico)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvCustodyAdoption'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Conflicto con datos existentes (INVENTORY_CONFLICT)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /institutions/{institutionId}/inventory/my-custody:
+    get:
+      tags: [Inventory]
+      summary: Mi custodia, la del vacunador autenticado (ATTENTION_CREATE)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InvCustody'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /institutions/{institutionId}/inventory/my-custody/{custodyId}/movements:
+    get:
+      tags: [Inventory]
+      summary: Libro de una custodia propia (ATTENTION_CREATE)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: custodyId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InvCustodyMovement'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /institutions/{institutionId}/inventory/delivery-acts:
+    get:
+      tags: [Inventory]
+      summary: Actas de entrega recientes, sin lineas (INVENTORY_READ)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InvDeliveryAct'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Inventory]
+      summary: Acta de entrega con varios lotes, todo o nada (INVENTORY_WRITE)
+      description: 'Cada linea crea una entrega con su despacho; si una no puede despacharse no sale ningun lote. Reintento con el mismo id devuelve el acta.'
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvDeliveryActRequest'
+      responses:
+        '201':
+          description: Creado (o reintento identico)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvDeliveryAct'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Conflicto con datos existentes (INVENTORY_CONFLICT)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /institutions/{institutionId}/inventory/delivery-acts/{actId}:
+    get:
+      tags: [Inventory]
+      summary: Acta de entrega con sus lineas (INVENTORY_READ)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: actId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvDeliveryAct'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /institutions/{institutionId}/inventory/depot/lots:
+    get:
+      tags: [Inventory]
+      summary: Lotes con saldos disponible, en cuarentena, en transito y en custodia (INVENTORY_READ)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InvDepotLot'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /institutions/{institutionId}/inventory/depot/lots/{lotId}/kardex:
+    get:
+      tags: [Inventory]
+      summary: Kardex del lote con saldo corrido (INVENTORY_READ)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: lotId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InvDepotMovement'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /institutions/{institutionId}/inventory/depot/expiry-alerts:
+    get:
+      tags: [Inventory]
+      summary: Lotes vencidos o por vencer con frascos en cualquier saldo (INVENTORY_READ)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InvDepotLot'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /institutions/{institutionId}/inventory/depot/expiry-settings:
+    get:
+      tags: [Inventory]
+      summary: Umbrales de alerta de vencimiento en dias (INVENTORY_READ)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvExpirySettings'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /institutions/{institutionId}/inventory/depot/intakes:
+    get:
+      tags: [Inventory]
+      summary: Ingresos documentados (INVENTORY_READ)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InvIntakeSummary'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Inventory]
+      summary: Registrar ingreso documentado con todas sus lineas en una transaccion (INVENTORY_WRITE)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvIntakeRequest'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvIntake'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /institutions/{institutionId}/inventory/depot/intakes/{intakeId}:
+    get:
+      tags: [Inventory]
+      summary: Detalle de un ingreso (INVENTORY_READ)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: intakeId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvIntake'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /institutions/{institutionId}/inventory/depot/write-offs:
+    post:
+      tags: [Inventory]
+      summary: Baja de frascos disponibles o en cuarentena (INVENTORY_WRITE)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvWriteOffRequest'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvDepotMovement'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /institutions/{institutionId}/inventory/depot/quarantines:
+    post:
+      tags: [Inventory]
+      summary: Pasar frascos disponibles a cuarentena (INVENTORY_WRITE)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvQuarantineRequest'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvDepotMovement'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /institutions/{institutionId}/inventory/depot/quarantine-releases:
+    post:
+      tags: [Inventory]
+      summary: Liberar frascos de cuarentena con soporte (INVENTORY_WRITE)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvReleaseRequest'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvDepotMovement'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /institutions/{institutionId}/inventory/depot/quarantined-returns:
+    get:
+      tags: [Inventory]
+      summary: Devoluciones confirmadas en cuarentena sin incorporar (INVENTORY_READ)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InvQuarantinedReturn'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Inventory]
+      summary: Incorporar una devolucion confirmada en cuarentena al saldo en cuarentena (INVENTORY_WRITE)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvQuarantinedReturnRequest'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvDepotMovement'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /institutions/{institutionId}/inventory/depot/counts:
+    get:
+      tags: [Inventory]
+      summary: Conteos fisicos (INVENTORY_READ)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InvCountSummary'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Inventory]
+      summary: Iniciar conteo fisico; solo uno abierto por institucion (INVENTORY_WRITE)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvStartCountRequest'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvCount'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /institutions/{institutionId}/inventory/depot/counts/{countId}:
+    get:
+      tags: [Inventory]
+      summary: Detalle del conteo (INVENTORY_READ)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: countId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvCount'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /institutions/{institutionId}/inventory/depot/counts/{countId}/lines/{lotId}:
+    put:
+      tags: [Inventory]
+      summary: Registrar lo contado de un lote (INVENTORY_WRITE)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: countId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: lotId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvCountLineRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvCount'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /institutions/{institutionId}/inventory/depot/counts/{countId}/close:
+    post:
+      tags: [Inventory]
+      summary: Cerrar conteo y generar ajustes (INVENTORY_WRITE)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: countId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvCloseCountRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvCount'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /institutions/{institutionId}/inventory/depot/counts/{countId}/cancel:
+    post:
+      tags: [Inventory]
+      summary: Cancelar conteo abierto (INVENTORY_WRITE)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: countId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvCount'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
 components:
   securitySchemes:
     bearerAuth:
@@ -3017,6 +3933,438 @@ components:
       required: [id]
       properties:
         id: { type: string, format: uuid }
+    VaccineStorageCondition:
+      type: object
+      description: VaccineStorageConditionService.Condition. defined es falso si el biologico es especial y su rango no esta definido.
+      required: [vaccineId, vaccineName, mode, minCelsius, maxCelsius, source, defined, updatedBy, updatedAt]
+      properties:
+        vaccineId: { type: string, format: uuid }
+        vaccineName: { type: string }
+        mode: { type: string, enum: [STANDARD, SPECIAL] }
+        minCelsius: { type: number, nullable: true }
+        maxCelsius: { type: number, nullable: true }
+        source: { type: string, nullable: true }
+        defined: { type: boolean }
+        updatedBy: { type: string, format: uuid, nullable: true }
+        updatedAt: { type: string, format: date-time, nullable: true }
+    VaccineStorageConditions:
+      type: object
+      required: [defaultMinCelsius, defaultMaxCelsius, vaccines]
+      properties:
+        defaultMinCelsius: { type: number }
+        defaultMaxCelsius: { type: number }
+        vaccines:
+          type: array
+          items:
+            $ref: '#/components/schemas/VaccineStorageCondition'
+    VaccineStorageConditionRequest:
+      type: object
+      required: [mode]
+      properties:
+        mode: { type: string, enum: [STANDARD, SPECIAL] }
+        minCelsius: { type: number, nullable: true }
+        maxCelsius: { type: number, nullable: true }
+        source: { type: string, nullable: true }
+    InvCustody:
+      type: object
+      description: CustodyLedgerService.Custody. heldVials son frascos cerrados registrados en el libro (aun no descuenta consumo clinico). complete es falso si hay entregas historicas sin adoptar; su residuo no esta en heldVials y no debe leerse como cero.
+      required: [id, vaccinatorId, vaccinatorName, lotId, vaccineId, vaccineName, lotNumber, expiresOn, dosesPerVial, heldVials, returnsInTransitVials, inTransitToVaccinatorVials, unadoptedAssignments, complete, lastMovementAt]
+      properties:
+        id: { type: string, format: uuid }
+        vaccinatorId: { type: string, format: uuid }
+        vaccinatorName: { type: string }
+        lotId: { type: string, format: uuid }
+        vaccineId: { type: string, format: uuid }
+        vaccineName: { type: string }
+        lotNumber: { type: string }
+        expiresOn: { type: string, format: date }
+        dosesPerVial: { type: integer }
+        heldVials: { type: integer }
+        returnsInTransitVials: { type: integer, description: Devoluciones declaradas aun no confirmadas en deposito }
+        inTransitToVaccinatorVials: { type: integer }
+        unadoptedAssignments: { type: integer }
+        complete: { type: boolean }
+        lastMovementAt: { type: string, format: date-time, nullable: true }
+    InvCustodyMovement:
+      type: object
+      required: [id, kind, vials, signedVials, balanceAfter, assignmentId, receiptId, custodyEventId, adoptionId, note, recordedBy, recordedByName, recordedAt]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [RECEIPT_IN, RETURN_OUT, INCIDENT_OUT, HISTORICAL_OPENING, ADOPTION_CORRECTION_IN, ADOPTION_CORRECTION_OUT] }
+        vials: { type: integer }
+        signedVials: { type: integer }
+        balanceAfter: { type: integer }
+        assignmentId: { type: string, format: uuid }
+        receiptId: { type: string, format: uuid, nullable: true }
+        custodyEventId: { type: string, format: uuid, nullable: true }
+        adoptionId: { type: string, format: uuid, nullable: true }
+        note: { type: string, nullable: true }
+        recordedBy: { type: string, format: uuid }
+        recordedByName: { type: string }
+        recordedAt: { type: string, format: date-time }
+    InvCustodyAdoption:
+      type: object
+      required: [id, assignmentId, custodyId, lotId, vaccinatorId, receivedVials, declaredVials, residueVials, adoptedVials, netAdoptedVials, note, adoptedBy, adoptedAt]
+      properties:
+        id: { type: string, format: uuid }
+        assignmentId: { type: string, format: uuid }
+        custodyId: { type: string, format: uuid }
+        lotId: { type: string, format: uuid }
+        vaccinatorId: { type: string, format: uuid }
+        receivedVials: { type: integer }
+        declaredVials: { type: integer }
+        residueVials: { type: integer }
+        adoptedVials: { type: integer }
+        netAdoptedVials: { type: integer, description: adoptedVials mas correcciones }
+        note: { type: string, nullable: true }
+        adoptedBy: { type: string, format: uuid }
+        adoptedAt: { type: string, format: date-time }
+    InvPendingHistorical:
+      type: object
+      description: residueVials es null si la entrega tiene motivos de revision (no se adopta hasta resolverlos).
+      required: [assignmentId, lotId, vaccineName, lotNumber, expiresOn, dispatchedAt, status, dispatchedVials, receivedVials, declaredVials, residueVials, reviewReasons]
+      properties:
+        assignmentId: { type: string, format: uuid }
+        lotId: { type: string, format: uuid }
+        vaccineName: { type: string }
+        lotNumber: { type: string }
+        expiresOn: { type: string, format: date }
+        dispatchedAt: { type: string, format: date-time }
+        status: { type: string }
+        dispatchedVials: { type: integer }
+        receivedVials: { type: integer }
+        declaredVials: { type: integer }
+        residueVials: { type: integer, nullable: true }
+        reviewReasons: { type: array, items: { type: string } }
+    InvAdoptionRequest:
+      type: object
+      required: [id, assignmentId, vials]
+      properties:
+        id: { type: string, format: uuid }
+        assignmentId: { type: string, format: uuid }
+        vials: { type: integer, minimum: 0 }
+        note: { type: string, nullable: true, maxLength: 1000 }
+    InvAdoptionCorrectionRequest:
+      type: object
+      required: [id, direction, vials, note]
+      properties:
+        id: { type: string, format: uuid }
+        direction: { type: string, enum: [IN, OUT] }
+        vials: { type: integer, minimum: 1 }
+        note: { type: string, maxLength: 1000 }
+    InvDeliveryActLine:
+      type: object
+      required: [assignmentId, lotId, vaccineName, lotNumber, expiresOn, dosesPerVial, vials, receivedVials, status]
+      properties:
+        assignmentId: { type: string, format: uuid }
+        lotId: { type: string, format: uuid }
+        vaccineName: { type: string }
+        lotNumber: { type: string }
+        expiresOn: { type: string, format: date }
+        dosesPerVial: { type: integer }
+        vials: { type: integer }
+        receivedVials: { type: integer }
+        status: { type: string }
+    InvDeliveryAct:
+      type: object
+      required: [id, number, vaccinatorId, vaccinatorName, campaignId, campaignName, note, deliveredAt, recordedBy, recordedByName, recordedAt, totalVials, lines]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: integer }
+        vaccinatorId: { type: string, format: uuid }
+        vaccinatorName: { type: string }
+        campaignId: { type: string, format: uuid, nullable: true }
+        campaignName: { type: string, nullable: true }
+        note: { type: string }
+        deliveredAt: { type: string, format: date-time }
+        recordedBy: { type: string, format: uuid }
+        recordedByName: { type: string }
+        recordedAt: { type: string, format: date-time }
+        totalVials: { type: integer }
+        lines: { type: array, items: { $ref: '#/components/schemas/InvDeliveryActLine' } }
+    InvDeliveryActRequest:
+      type: object
+      required: [id, vaccinatorId, deliveredAt, note, lines]
+      properties:
+        id: { type: string, format: uuid }
+        vaccinatorId: { type: string, format: uuid }
+        campaignId: { type: string, format: uuid, nullable: true }
+        deliveredAt: { type: string, format: date-time }
+        note: { type: string, maxLength: 1000 }
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 30
+          items:
+            type: object
+            required: [lotId, vials]
+            properties:
+              lotId: { type: string, format: uuid }
+              vials: { type: integer, minimum: 1 }
+    InvDepotLot:
+      type: object
+      description: DepotService.DepotLot. inCustodyVials es la suma de los saldos de custodia (aun sin consumo clinico). returnsInTransitVials son devoluciones declaradas sin confirmar. unadoptedAssignments > 0 indica custodia incompleta. expiryLevel EXPIRED, WITHIN_<dias> o null.
+      required: [id, vaccineId, vaccineName, manufacturer, lotNumber, expiresOn, dosesPerVial, availableVials, quarantinedVials, inTransitVials, inCustodyVials, daysToExpiry, expiryLevel, returnsInTransitVials, unadoptedAssignments]
+      properties:
+        id: { type: string, format: uuid }
+        vaccineId: { type: string, format: uuid }
+        vaccineName: { type: string }
+        manufacturer: { type: string }
+        lotNumber: { type: string }
+        expiresOn: { type: string, format: date }
+        dosesPerVial: { type: integer }
+        availableVials: { type: integer }
+        quarantinedVials: { type: integer }
+        inTransitVials: { type: integer }
+        inCustodyVials: { type: integer }
+        daysToExpiry: { type: integer }
+        expiryLevel: { type: string, nullable: true }
+        returnsInTransitVials: { type: integer }
+        unadoptedAssignments: { type: integer }
+    InvDepotMovement:
+      type: object
+      description: DepotService.DepotMovement. balance AVAILABLE o QUARANTINE. availableAfter/quarantinedAfter son el saldo corrido en el kardex y el saldo actual al registrar.
+      required: [id, lotId, kind, balance, vials, reason, note, evidence, occurredAt, recordedBy, recordedAt, availableAfter, quarantinedAfter]
+      properties:
+        id: { type: string, format: uuid }
+        lotId: { type: string, format: uuid }
+        kind: { type: string, enum: [ENTRY, DISPATCH, RETURN, DEPOT_CORRECTION, WRITE_OFF, QUARANTINE_IN, QUARANTINE_RELEASE, QUARANTINE_RETURN, ADJUSTMENT_IN, ADJUSTMENT_OUT] }
+        balance: { type: string, enum: [AVAILABLE, QUARANTINE] }
+        vials: { type: integer }
+        reason: { type: string, nullable: true }
+        note: { type: string }
+        evidence: { type: string, nullable: true }
+        occurredAt: { type: string, format: date-time }
+        recordedBy: { type: string, format: uuid }
+        recordedAt: { type: string, format: date-time }
+        availableAfter: { type: integer }
+        quarantinedAfter: { type: integer }
+    InvExpirySettings:
+      type: object
+      required: [alertDays]
+      properties:
+        alertDays: { type: array, items: { type: integer } }
+    InvNewLotRequest:
+      type: object
+      required: [id, vaccineId, manufacturer, lotNumber, expiresOn, dosesPerVial]
+      properties:
+        id: { type: string, format: uuid }
+        vaccineId: { type: string, format: uuid }
+        manufacturer: { type: string }
+        lotNumber: { type: string }
+        expiresOn: { type: string, format: date }
+        dosesPerVial: { type: integer }
+    InvIntakeLineRequest:
+      type: object
+      description: Indicar lotId (lote existente) o newLot (lote nuevo), no ambos.
+      required: [movementId, vials]
+      properties:
+        movementId: { type: string, format: uuid }
+        lotId: { type: string, format: uuid }
+        newLot:
+          $ref: '#/components/schemas/InvNewLotRequest'
+        vials: { type: integer }
+    InvIntakeRequest:
+      type: object
+      description: El rango es la condicion de conservacion comun de los biologicos del ingreso (no se mezclan condiciones; un biologico especial sin condicion definida se rechaza). Si arrivalTemperature esta fuera del rango, temperatureDecision (ACCEPTED con note, o QUARANTINED) es obligatoria.
+      required: [id, source, supplier, receivedAt, lines]
+      properties:
+        id: { type: string, format: uuid }
+        source: { type: string, enum: [SECRETARIA_SALUD, MINISTERIO, COMPRA, TRASLADO, DONACION, OTRO] }
+        supplier: { type: string }
+        documentNumber: { type: string, nullable: true }
+        receivedAt: { type: string, format: date-time }
+        arrivalTemperature: { type: number, nullable: true }
+        temperatureDecision: { type: string, enum: [ACCEPTED, QUARANTINED], nullable: true }
+        note: { type: string, nullable: true }
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvIntakeLineRequest'
+    InvIntakeLine:
+      type: object
+      required: [movementId, lotId, vaccineName, manufacturer, lotNumber, expiresOn, dosesPerVial, vials, balance]
+      properties:
+        movementId: { type: string, format: uuid }
+        lotId: { type: string, format: uuid }
+        vaccineName: { type: string }
+        manufacturer: { type: string }
+        lotNumber: { type: string }
+        expiresOn: { type: string, format: date }
+        dosesPerVial: { type: integer }
+        vials: { type: integer }
+        balance: { type: string, enum: [AVAILABLE, QUARANTINE] }
+    InvIntake:
+      type: object
+      description: DepotService.IntakeView. warnings solo se informa al registrar.
+      required: [id, source, supplier, documentNumber, receivedAt, arrivalTemperature, temperatureDecision, appliedMinCelsius, appliedMaxCelsius, note, recordedBy, recordedAt, totalVials, lines, warnings]
+      properties:
+        id: { type: string, format: uuid }
+        source: { type: string }
+        supplier: { type: string }
+        documentNumber: { type: string, nullable: true }
+        receivedAt: { type: string, format: date-time }
+        arrivalTemperature: { type: number, nullable: true }
+        temperatureDecision: { type: string, nullable: true }
+        appliedMinCelsius: { type: number, nullable: true, description: Rango de conservacion aplicado al ingreso }
+        appliedMaxCelsius: { type: number, nullable: true }
+        note: { type: string, nullable: true }
+        recordedBy: { type: string, format: uuid }
+        recordedAt: { type: string, format: date-time }
+        totalVials: { type: integer }
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvIntakeLine'
+        warnings: { type: array, items: { type: string } }
+    InvIntakeSummary:
+      type: object
+      required: [id, source, supplier, documentNumber, receivedAt, arrivalTemperature, temperatureDecision, recordedBy, lineCount, totalVials]
+      properties:
+        id: { type: string, format: uuid }
+        source: { type: string }
+        supplier: { type: string }
+        documentNumber: { type: string, nullable: true }
+        receivedAt: { type: string, format: date-time }
+        arrivalTemperature: { type: number, nullable: true }
+        temperatureDecision: { type: string, nullable: true }
+        recordedBy: { type: string, format: uuid }
+        lineCount: { type: integer }
+        totalVials: { type: integer }
+    InvWriteOffRequest:
+      type: object
+      description: reason EXPIRED solo si el lote ya vencio.
+      required: [id, lotId, balance, vials, reason, note, occurredAt]
+      properties:
+        id: { type: string, format: uuid }
+        lotId: { type: string, format: uuid }
+        balance: { type: string, enum: [AVAILABLE, QUARANTINE] }
+        vials: { type: integer }
+        reason: { type: string, enum: [EXPIRED, BROKEN, COLD_CHAIN, LOST, OTHER] }
+        note: { type: string }
+        evidence: { type: string, nullable: true }
+        occurredAt: { type: string, format: date-time }
+    InvQuarantineRequest:
+      type: object
+      required: [id, lotId, vials, reason, note, occurredAt]
+      properties:
+        id: { type: string, format: uuid }
+        lotId: { type: string, format: uuid }
+        vials: { type: integer }
+        reason: { type: string, enum: [COLD_CHAIN, DAMAGE, QUALITY_ALERT, OTHER] }
+        note: { type: string }
+        occurredAt: { type: string, format: date-time }
+    InvReleaseRequest:
+      type: object
+      required: [id, lotId, vials, evidence, note, occurredAt]
+      properties:
+        id: { type: string, format: uuid }
+        lotId: { type: string, format: uuid }
+        vials: { type: integer }
+        evidence: { type: string }
+        note: { type: string }
+        occurredAt: { type: string, format: date-time }
+    InvQuarantinedReturn:
+      type: object
+      required: [eventId, assignmentId, lotId, vaccineName, lotNumber, expiresOn, vials, confirmedBy, confirmedAt, confirmationNote]
+      properties:
+        eventId: { type: string, format: uuid }
+        assignmentId: { type: string, format: uuid }
+        lotId: { type: string, format: uuid }
+        vaccineName: { type: string }
+        lotNumber: { type: string }
+        expiresOn: { type: string, format: date }
+        vials: { type: integer }
+        confirmedBy: { type: string, format: uuid }
+        confirmedAt: { type: string, format: date-time }
+        confirmationNote: { type: string }
+    InvQuarantinedReturnRequest:
+      type: object
+      required: [id, custodyEventId, note]
+      properties:
+        id: { type: string, format: uuid }
+        custodyEventId: { type: string, format: uuid }
+        note: { type: string }
+    InvCountLine:
+      type: object
+      description: stale indica que el lote tuvo movimientos despues de contarlo y debe recontarse.
+      required: [lotId, vaccineName, manufacturer, lotNumber, expiresOn, currentAvailable, currentQuarantined, expectedAvailable, expectedQuarantined, countedAvailable, countedQuarantined, countedBy, countedAt, stale]
+      properties:
+        lotId: { type: string, format: uuid }
+        vaccineName: { type: string }
+        manufacturer: { type: string }
+        lotNumber: { type: string }
+        expiresOn: { type: string, format: date }
+        currentAvailable: { type: integer }
+        currentQuarantined: { type: integer }
+        expectedAvailable: { type: integer, nullable: true }
+        expectedQuarantined: { type: integer, nullable: true }
+        countedAvailable: { type: integer, nullable: true }
+        countedQuarantined: { type: integer, nullable: true }
+        countedBy: { type: string, format: uuid, nullable: true }
+        countedAt: { type: string, format: date-time, nullable: true }
+        stale: { type: boolean }
+    InvCount:
+      type: object
+      required: [id, vaccineId, status, note, startedBy, startedAt, finishedBy, finishedAt, lines, adjustments]
+      properties:
+        id: { type: string, format: uuid }
+        vaccineId: { type: string, format: uuid, nullable: true }
+        status: { type: string, enum: [OPEN, CLOSED, CANCELLED] }
+        note: { type: string, nullable: true }
+        startedBy: { type: string, format: uuid }
+        startedAt: { type: string, format: date-time }
+        finishedBy: { type: string, format: uuid, nullable: true }
+        finishedAt: { type: string, format: date-time, nullable: true }
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvCountLine'
+        adjustments:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvDepotMovement'
+    InvCountSummary:
+      type: object
+      required: [id, vaccineId, status, startedBy, startedAt, finishedBy, finishedAt, lineCount, countedLines, adjustmentCount]
+      properties:
+        id: { type: string, format: uuid }
+        vaccineId: { type: string, format: uuid, nullable: true }
+        status: { type: string, enum: [OPEN, CLOSED, CANCELLED] }
+        startedBy: { type: string, format: uuid }
+        startedAt: { type: string, format: date-time }
+        finishedBy: { type: string, format: uuid, nullable: true }
+        finishedAt: { type: string, format: date-time, nullable: true }
+        lineCount: { type: integer }
+        countedLines: { type: integer }
+        adjustmentCount: { type: integer }
+    InvStartCountRequest:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string, format: uuid }
+        vaccineId: { type: string, format: uuid, nullable: true }
+        note: { type: string, nullable: true }
+    InvCountLineRequest:
+      type: object
+      required: [countedAvailable, countedQuarantined]
+      properties:
+        countedAvailable: { type: integer }
+        countedQuarantined: { type: integer }
+    InvCountDecision:
+      type: object
+      required: [lotId, reason, note]
+      properties:
+        lotId: { type: string, format: uuid }
+        reason: { type: string, enum: [RECORDING_ERROR, UNRECORDED_LOSS, UNRECORDED_ENTRY, OTHER] }
+        note: { type: string }
+    InvCloseCountRequest:
+      type: object
+      properties:
+        decisions:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvCountDecision'
     InvLot:
       type: object
       description: InventoryService.Lot
@@ -3032,7 +4380,7 @@ components:
         availableVials: { type: integer }
     InvMovement:
       type: object
-      description: InventoryService.MovementView. kind ENTRY, DISPATCH, RETURN o DEPOT_CORRECTION
+      description: InventoryService.MovementView. kind ENTRY, DISPATCH, RETURN, DEPOT_CORRECTION, WRITE_OFF, QUARANTINE_IN, QUARANTINE_RELEASE, QUARANTINE_RETURN, ADJUSTMENT_IN o ADJUSTMENT_OUT
       required: [id, vaccineName, lotNumber, kind, vialCount, occurredAt, note]
       properties:
         id: { type: string, format: uuid }

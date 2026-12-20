@@ -1,6 +1,7 @@
 package com.pai.api.inventory.controller;
 
 import com.pai.api.inventory.service.CustodyEventService;
+import com.pai.api.inventory.service.CustodyEventWorkflow;
 import com.pai.api.shared.exceptions.ErrorResponse;
 import com.pai.api.shared.security.ActorResolver;
 import jakarta.validation.Valid;
@@ -23,7 +24,11 @@ import org.springframework.web.bind.annotation.*;
 @ConditionalOnProperty(name = "app.inventory.api-enabled", havingValue = "true")
 public class CustodyEventController {
   private final CustodyEventService service;
-  public CustodyEventController(CustodyEventService service) { this.service = service; }
+  private final CustodyEventWorkflow workflow;
+  public CustodyEventController(CustodyEventService service, CustodyEventWorkflow workflow) {
+    this.service = service;
+    this.workflow = workflow;
+  }
   public record ReportRequest(@NotNull UUID id, @NotNull UUID assignmentId, @Positive int vials,
       @NotBlank String kind, @NotBlank @Size(max = 1000) String note) {}
   public record ConfirmRequest(@NotBlank String disposition, @NotBlank @Size(max = 1000) String note) {}
@@ -32,7 +37,7 @@ public class CustodyEventController {
   @PreAuthorize("@authorization.hasPermission(authentication, 'ATTENTION_CREATE')")
   public ResponseEntity<InventoryController.CreatedId> report(Authentication auth, @PathVariable UUID institutionId,
       @Valid @RequestBody ReportRequest request) {
-    service.report(ActorResolver.actorId(auth), institutionId, request.id(), request.assignmentId(),
+    workflow.report(ActorResolver.actorId(auth), institutionId, request.id(), request.assignmentId(),
         request.vials(), request.kind(), request.note());
     return ResponseEntity.status(HttpStatus.CREATED).body(new InventoryController.CreatedId(request.id()));
   }

@@ -5,7 +5,7 @@ import com.pai.api.attentions.service.ClinicalLotPolicy;
 import com.pai.api.identity.service.DataScope;
 import com.pai.api.identity.service.IdentityService;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -15,6 +15,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class ClinicalLotService implements ClinicalLotPolicy {
+  /** Misma zona que el despacho: el vencimiento se juzga con la fecha local de Colombia. */
+  private static final ZoneId OPERATIONAL_ZONE = ZoneId.of("America/Bogota");
   private final JdbcTemplate db;
   private final IdentityService identity;
   private final DataScope scope;
@@ -117,7 +119,7 @@ public class ClinicalLotService implements ClinicalLotPolicy {
   private void validateExpiry(LocalDate expires, RegisterDoseRequest request) {
     if (request.applicationDate() == null)
       throw new IllegalArgumentException("La fecha de aplicación es obligatoria.");
-    if (request.applicationDate().atZone(ZoneOffset.UTC).toLocalDate().isAfter(expires))
+    if (request.applicationDate().atZone(OPERATIONAL_ZONE).toLocalDate().isAfter(expires))
       throw new IllegalArgumentException("El lote está vencido para la fecha de aplicación.");
   }
 }

@@ -8,6 +8,7 @@ import 'delivery_form_page.dart';
 import 'delivery_detail_page.dart';
 import 'delivery_ui.dart';
 import 'custody_page.dart';
+import 'my_custody_page.dart';
 import 'custody_event_form_page.dart';
 import 'inventory_report.dart';
 import 'receipt_form_page.dart';
@@ -97,22 +98,26 @@ class _InventoryPageState extends State<InventoryPage> {
         setState(() => _tab = 1);
       } else if (value == 'custodia' || value == 'cierre') {
         if (widget.online) {
-          _open(CustodyPage(
-            controller: widget.controller,
-            institutionId: widget.institutionId,
-            admin: widget.admin,
-            canWrite: widget.canWrite,
-            online: widget.online,
-          ));
+          _open(
+            CustodyPage(
+              controller: widget.controller,
+              institutionId: widget.institutionId,
+              admin: widget.admin,
+              canWrite: widget.canWrite,
+              online: widget.online,
+            ),
+          );
         }
       } else if (value == 'conciliacion' || value == 'diferencias') {
         if (widget.online) {
-          _open(PendingFollowUpsPage(
-            controller: widget.controller,
-            institutionId: widget.institutionId,
-            online: widget.online,
-            canRead: true,
-          ));
+          _open(
+            PendingFollowUpsPage(
+              controller: widget.controller,
+              institutionId: widget.institutionId,
+              online: widget.online,
+              canRead: true,
+            ),
+          );
         }
       } else {
         setState(() => _tab = 0);
@@ -249,127 +254,163 @@ class _InventoryPageState extends State<InventoryPage> {
                 child: Divider(height: 1, color: Color(0xFFE2E8F0)),
               ),
             ),
-    body: !widget.online
-        ? const Center(
-            child: Padding(
-              padding: EdgeInsets.all(24),
-              child: Text(
-                'Esta función requiere conexión. Las atenciones siguen disponibles según tu autorización offline.',
+      body: !widget.online
+          ? const Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Text(
+                  'Esta función requiere conexión. Las atenciones siguen disponibles según tu autorización offline.',
+                ),
               ),
-            ),
-          )
-        : SafeArea(
-            child: ListenableBuilder(
-              listenable: widget.controller,
-              builder: (context, _) => Align(
-                alignment: Alignment.topCenter,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: isDesktop ? 1200 : 960),
-                  child: Column(
-                    children: [
-                      if (widget.admin)
-                        Padding(
-                          padding: EdgeInsets.fromLTRB(
-                            isDesktop ? 32 : 20, 16, isDesktop ? 32 : 20, 8,
-                          ),
-                          child: SizedBox(
-                            width: double.infinity,
-                            child: SegmentedButton<int>(
-                              style: ButtonStyle(
-                                backgroundColor: WidgetStateProperty.resolveWith<Color>((states) {
-                                  if (states.contains(WidgetState.selected)) {
-                                    return const Color(0xFFEFF6FF);
-                                  }
-                                  return Colors.white;
-                                }),
-                                foregroundColor: WidgetStateProperty.resolveWith<Color>((states) {
-                                  if (states.contains(WidgetState.selected)) {
-                                    return const Color(0xFF1E60EC);
-                                  }
-                                  return const Color(0xFF64748B);
-                                }),
-                                iconColor: WidgetStateProperty.resolveWith<Color>((states) {
-                                  if (states.contains(WidgetState.selected)) {
-                                    return const Color(0xFF1E60EC);
-                                  }
-                                  return const Color(0xFF64748B);
-                                }),
-                                side: WidgetStateProperty.all(
-                                  const BorderSide(color: Color(0xFFE2E8F0)),
-                                ),
-                                shape: WidgetStateProperty.all(
-                                  RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                ),
-                              ),
-                              segments: const [
-                                ButtonSegment(
-                                  value: 0,
-                                  icon: Icon(Icons.local_shipping_outlined, size: 18),
-                                  label: Text(
-                                    'Entregas',
-                                    style: TextStyle(fontWeight: FontWeight.w700),
-                                  ),
-                                ),
-                                ButtonSegment(
-                                  value: 1,
-                                  icon: Icon(Icons.event_note_outlined, size: 18),
-                                  label: Text(
-                                    'Jornadas',
-                                    style: TextStyle(fontWeight: FontWeight.w700),
-                                  ),
-                                ),
-                              ],
-                              selected: {_tab},
-                              onSelectionChanged: (v) =>
-                                  setState(() => _tab = v.first),
-                            ),
-                          ),
-                        ),
-                      Expanded(
-                        child: RefreshIndicator(
-                          onRefresh: _load,
-                          child: ListView(
-                            physics: const AlwaysScrollableScrollPhysics(),
+            )
+          : SafeArea(
+              child: ListenableBuilder(
+                listenable: widget.controller,
+                builder: (context, _) => Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: isDesktop ? 1200 : 960,
+                    ),
+                    child: Column(
+                      children: [
+                        if (widget.admin)
+                          Padding(
                             padding: EdgeInsets.fromLTRB(
-                              isDesktop ? 32 : 20, 20, isDesktop ? 32 : 20, 100,
+                              isDesktop ? 32 : 20,
+                              16,
+                              isDesktop ? 32 : 20,
+                              8,
                             ),
-                            children: [
-                              _heading(context),
-                              const SizedBox(height: 24),
-                              if (_refreshing) const LinearProgressIndicator(),
-                              if (_error != null) ...[
-                                Text(
-                                  _error!,
-                                  style: TextStyle(
-                                    color: Theme.of(context).colorScheme.error,
+                            child: SizedBox(
+                              width: double.infinity,
+                              child: SegmentedButton<int>(
+                                style: ButtonStyle(
+                                  backgroundColor:
+                                      WidgetStateProperty.resolveWith<Color>((
+                                        states,
+                                      ) {
+                                        if (states.contains(
+                                          WidgetState.selected,
+                                        )) {
+                                          return const Color(0xFFEFF6FF);
+                                        }
+                                        return Colors.white;
+                                      }),
+                                  foregroundColor:
+                                      WidgetStateProperty.resolveWith<Color>((
+                                        states,
+                                      ) {
+                                        if (states.contains(
+                                          WidgetState.selected,
+                                        )) {
+                                          return const Color(0xFF1E60EC);
+                                        }
+                                        return const Color(0xFF64748B);
+                                      }),
+                                  iconColor:
+                                      WidgetStateProperty.resolveWith<Color>((
+                                        states,
+                                      ) {
+                                        if (states.contains(
+                                          WidgetState.selected,
+                                        )) {
+                                          return const Color(0xFF1E60EC);
+                                        }
+                                        return const Color(0xFF64748B);
+                                      }),
+                                  side: WidgetStateProperty.all(
+                                    const BorderSide(color: Color(0xFFE2E8F0)),
+                                  ),
+                                  shape: WidgetStateProperty.all(
+                                    RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
                                   ),
                                 ),
-                                Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: TextButton(
-                                    onPressed: _refreshing ? null : _load,
-                                    child: const Text('Reintentar'),
+                                segments: const [
+                                  ButtonSegment(
+                                    value: 0,
+                                    icon: Icon(
+                                      Icons.local_shipping_outlined,
+                                      size: 18,
+                                    ),
+                                    label: Text(
+                                      'Entregas',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
                                   ),
-                                ),
+                                  ButtonSegment(
+                                    value: 1,
+                                    icon: Icon(
+                                      Icons.event_note_outlined,
+                                      size: 18,
+                                    ),
+                                    label: Text(
+                                      'Jornadas',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                                selected: {_tab},
+                                onSelectionChanged: (v) =>
+                                    setState(() => _tab = v.first),
+                              ),
+                            ),
+                          ),
+                        Expanded(
+                          child: RefreshIndicator(
+                            onRefresh: _load,
+                            child: ListView(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              padding: EdgeInsets.fromLTRB(
+                                isDesktop ? 32 : 20,
+                                20,
+                                isDesktop ? 32 : 20,
+                                100,
+                              ),
+                              children: [
+                                _heading(context),
+                                const SizedBox(height: 24),
+                                if (_refreshing)
+                                  const LinearProgressIndicator(),
+                                if (_error != null) ...[
+                                  Text(
+                                    _error!,
+                                    style: TextStyle(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .error,
+                                    ),
+                                  ),
+                                  Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: TextButton(
+                                      onPressed: _refreshing ? null : _load,
+                                      child: const Text('Reintentar'),
+                                    ),
+                                  ),
+                                ],
+                                if (!_refreshing && _error == null)
+                                  if (widget.admin && _tab == 1)
+                                    ..._campaigns()
+                                  else
+                                    ..._deliveries(),
                               ],
-                              if (!_refreshing && _error == null)
-                                if (widget.admin && _tab == 1)
-                                  ..._campaigns()
-                                else
-                                  ..._deliveries(),
-                            ],
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-  );
+    );
   }
 
   Widget _heading(BuildContext context) {
@@ -454,6 +495,41 @@ class _InventoryPageState extends State<InventoryPage> {
           ),
         ),
         const SizedBox(height: 16),
+        if (!widget.admin) ...[
+          Card(
+            elevation: 0,
+            margin: EdgeInsets.zero,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: const BorderSide(color: Color(0xFFE2E8F0)),
+            ),
+            child: ListTile(
+              key: const Key('my-custody-entry'),
+              leading: const Icon(
+                Icons.inventory_2_outlined,
+                color: Color(0xFF2563EB),
+              ),
+              title: const Text(
+                'Mi custodia por lote',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+              subtitle: const Text(
+                'Frascos a tu cargo según el libro de custodia',
+              ),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: _blocked
+                  ? null
+                  : () => _open(
+                      MyCustodyPage(
+                        controller: widget.controller,
+                        institutionId: widget.institutionId,
+                        online: widget.online,
+                      ),
+                    ),
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
         Material(
           color: Colors.transparent,
           child: InkWell(
@@ -504,7 +580,9 @@ class _InventoryPageState extends State<InventoryPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          widget.admin ? 'Custodia y cierre' : 'Mi custodia y conteos',
+                          widget.admin
+                              ? 'Custodia y cierre'
+                              : 'Mi custodia y conteos',
                           style: const TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
@@ -559,7 +637,7 @@ class _InventoryPageState extends State<InventoryPage> {
                 ),
               ),
               style: FilledButton.styleFrom(
-                 backgroundColor: AppColors.primary,
+                backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
@@ -647,7 +725,9 @@ class _InventoryPageState extends State<InventoryPage> {
                   width: 44,
                   height: 44,
                   decoration: BoxDecoration(
-                    color: isActive ? AppColors.successSoft : AppColors.surfaceAlt,
+                    color: isActive
+                        ? AppColors.successSoft
+                        : AppColors.surfaceAlt,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(
@@ -674,20 +754,25 @@ class _InventoryPageState extends State<InventoryPage> {
                             ),
                           ),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
                             decoration: BoxDecoration(
-                              color: isActive ? AppColors.successSoft : AppColors.surfaceAlt,
+                              color: isActive
+                                  ? AppColors.successSoft
+                                  : AppColors.surfaceAlt,
                               borderRadius: BorderRadius.circular(6),
-                              border: Border.all(
-                                color: AppColors.border,
-                              ),
+                              border: Border.all(color: AppColors.border),
                             ),
                             child: Text(
                               isActive ? 'Activa' : 'Finalizada',
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
-                                color: isActive ? AppColors.success : AppColors.slate,
+                                color: isActive
+                                    ? AppColors.success
+                                    : AppColors.slate,
                               ),
                             ),
                           ),
@@ -696,30 +781,52 @@ class _InventoryPageState extends State<InventoryPage> {
                       const SizedBox(height: 12),
                       Row(
                         children: [
-                          const Icon(Icons.location_on_outlined, size: 14, color: AppColors.slate),
+                          const Icon(
+                            Icons.location_on_outlined,
+                            size: 14,
+                            color: AppColors.slate,
+                          ),
                           const SizedBox(width: 4),
                           Expanded(
                             child: Text(
                               '${campaign['location'] ?? 'Lugar no informado'}',
-                              style: const TextStyle(fontSize: 14, color: AppColors.slate),
+                              style: const TextStyle(
+                                fontSize: 14,
+                                color: AppColors.slate,
+                              ),
                             ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 6),
-                      Row(children: [
-                        const Icon(Icons.calendar_today_outlined, size: 14, color: AppColors.slate),
-                        const SizedBox(width: 4),
-                        Expanded(child: Text(
-                          campaignDates(campaign),
-                          style: const TextStyle(fontSize: 14, color: AppColors.slate),
-                        )),
-                      ]),
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.calendar_today_outlined,
+                            size: 14,
+                            color: AppColors.slate,
+                          ),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              campaignDates(campaign),
+                              style: const TextStyle(
+                                fontSize: 14,
+                                color: AppColors.slate,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ],
                   ),
                 ),
                 const SizedBox(width: 10),
-                const Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.primary),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: AppColors.primary,
+                ),
               ],
             ),
           ),
@@ -791,7 +898,10 @@ class _InventoryPageState extends State<InventoryPage> {
         child: Theme(
           data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
           child: ExpansionTile(
-            tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            tilePadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 6,
+            ),
             childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             leading: Container(
               width: 38,
@@ -816,10 +926,7 @@ class _InventoryPageState extends State<InventoryPage> {
             ),
             subtitle: Text(
               '${_events.length} registradas',
-              style: const TextStyle(
-                fontSize: 12.5,
-                color: AppColors.slate,
-              ),
+              style: const TextStyle(fontSize: 12.5, color: AppColors.slate),
             ),
             children: [
               for (var i = 0; i < _events.length; i++) ...[
@@ -872,7 +979,10 @@ class _InventoryPageState extends State<InventoryPage> {
                                 ),
                           style: FilledButton.styleFrom(
                             visualDensity: VisualDensity.compact,
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
                           ),
                           child: const Text('Revisar'),
                         ),
@@ -928,20 +1038,20 @@ class _InventoryPageState extends State<InventoryPage> {
     final avatarBg = isReceived
         ? const Color(0xFFECFDF5)
         : isPending
-            ? const Color(0xFFFFFBEB)
-            : const Color(0xFFEFF6FF);
+        ? const Color(0xFFFFFBEB)
+        : const Color(0xFFEFF6FF);
 
     final avatarFg = isReceived
         ? const Color(0xFF059669)
         : isPending
-            ? const Color(0xFFD97706)
-            : const Color(0xFF2563EB);
+        ? const Color(0xFFD97706)
+        : const Color(0xFF2563EB);
 
     final avatarIcon = isReceived
         ? Icons.check_circle_outline_rounded
         : isPending
-            ? Icons.inventory_2_outlined
-            : Icons.vaccines_outlined;
+        ? Icons.inventory_2_outlined
+        : Icons.vaccines_outlined;
 
     final titleText = widget.admin
         ? '${_names[a['vaccinatorId']] ?? 'Vacunador por verificar'} · ${a['vaccineName']}'

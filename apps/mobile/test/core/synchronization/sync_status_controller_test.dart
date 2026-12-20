@@ -82,6 +82,33 @@ void main() {
     sessionManager: FakeSessionManager('token'),
   );
 
+  test('un cambio nuevo activa sincronización sin esperar el intervalo', () async {
+    final network = _Network()..connected = true;
+    final sync = _CountingEngine(db, outbox);
+    final first = Completer<void>();
+    final second = Completer<void>();
+    final scheduler = SyncScheduler(
+      engine: sync,
+      networkInfo: network,
+      interval: const Duration(hours: 1),
+      onAfterSync: () async {
+        if (!first.isCompleted) {
+          first.complete();
+        } else if (!second.isCompleted) {
+          second.complete();
+        }
+      },
+    );
+    scheduler.start();
+    await first.future;
+    await enqueue();
+    await second.future.timeout(const Duration(seconds: 5));
+    expect(sync.calls, 2);
+    await scheduler.dispose();
+    sync.dispose();
+    await network.changes.close();
+  });
+
   test(
     'comprueba por intervalo y al volver; deja de intentar al disponer',
     () async {

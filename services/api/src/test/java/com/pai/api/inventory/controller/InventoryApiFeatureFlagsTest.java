@@ -22,9 +22,18 @@ class InventoryApiFeatureFlagsTest {
   @Configuration
   @EnableMethodSecurity
   @Import({InventoryController.class, CampaignController.class, CustodyEventController.class,
-      InstallationReservationController.class, InstallationKeyController.class, CustodyWorkflowController.class})
+      InstallationReservationController.class, InstallationKeyController.class, CustodyWorkflowController.class, CustodyController.class})
   static class Config {
     @Bean InventoryService inventoryService() { return mock(InventoryService.class); }
+    @Bean com.pai.api.inventory.service.CustodyEventWorkflow custodyEventWorkflow() {
+      return mock(com.pai.api.inventory.service.CustodyEventWorkflow.class);
+    }
+    @Bean com.pai.api.inventory.service.CustodyLedgerService custodyLedgerService() {
+      return mock(com.pai.api.inventory.service.CustodyLedgerService.class);
+    }
+    @Bean com.pai.api.inventory.service.DeliveryActService deliveryActService() {
+      return mock(com.pai.api.inventory.service.DeliveryActService.class);
+    }
     @Bean com.pai.api.inventory.service.InventoryReceiptWorkflow receiptWorkflow() {
       return mock(com.pai.api.inventory.service.InventoryReceiptWorkflow.class);
     }
@@ -52,6 +61,7 @@ class InventoryApiFeatureFlagsTest {
       assertThat(context).doesNotHaveBean(InventoryController.class);
       assertThat(context).doesNotHaveBean(CampaignController.class);
       assertThat(context).doesNotHaveBean(CustodyEventController.class);
+      assertThat(context).doesNotHaveBean(CustodyController.class);
       assertThat(context).doesNotHaveBean(CustodyWorkflowController.class);
       assertThat(context).doesNotHaveBean(InstallationReservationController.class);
       assertThat(context).doesNotHaveBean(InstallationKeyController.class);
@@ -65,6 +75,7 @@ class InventoryApiFeatureFlagsTest {
       assertThat(context).hasSingleBean(InventoryController.class);
       assertThat(context).hasSingleBean(CampaignController.class);
       assertThat(context).hasSingleBean(CustodyEventController.class);
+      assertThat(context).hasSingleBean(CustodyController.class);
       assertThat(context).hasSingleBean(CustodyWorkflowController.class);
       assertThat(context).doesNotHaveBean(InstallationReservationController.class);
       assertThat(context).doesNotHaveBean(InstallationKeyController.class);
@@ -86,14 +97,15 @@ class InventoryApiFeatureFlagsTest {
   }
 
   @Test
-  void inventoryApisAreEnabledByDefault() {
+  void inventoryApisAreEnabledByDefaultButExperimentalDeviceApisAreNot() {
     new ApplicationContextRunner()
         .withInitializer(new ConfigDataApplicationContextInitializer())
         .withUserConfiguration(Config.class)
         .run(context -> {
           assertThat(context).hasSingleBean(InventoryController.class);
-          assertThat(context).hasSingleBean(InstallationReservationController.class);
-          assertThat(context).hasSingleBean(InstallationKeyController.class);
+          assertThat(context).hasSingleBean(CustodyWorkflowController.class);
+          assertThat(context).doesNotHaveBean(InstallationReservationController.class);
+          assertThat(context).doesNotHaveBean(InstallationKeyController.class);
         });
   }
 }

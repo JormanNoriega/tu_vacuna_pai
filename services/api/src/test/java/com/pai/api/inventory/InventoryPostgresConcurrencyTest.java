@@ -59,7 +59,10 @@ class InventoryPostgresConcurrencyTest {
         + "WHERE u.status='ACTIVE' AND r.code='VACCINATOR' LIMIT 1");
     UUID actor = (UUID) target.get("user_id");
     UUID institution = (UUID) target.get("institution_id");
-    UUID vaccine = db.queryForObject("SELECT id FROM app.vaccines LIMIT 1", UUID.class);
+    // H4: el stock solo se registra para vacunas activas y habilitadas en la institucion.
+    UUID vaccine = db.queryForObject("SELECT v.id FROM app.vaccines v JOIN app.institution_vaccines iv "
+        + "ON iv.vaccine_id = v.id AND iv.institution_id = ? WHERE v.is_active AND iv.is_enabled LIMIT 1",
+        UUID.class, institution);
     UUID lot = UUID.randomUUID();
     UUID campaign = UUID.randomUUID();
     UUID installationA = UUID.randomUUID();
@@ -357,6 +360,8 @@ class InventoryPostgresConcurrencyTest {
         db.update("DELETE FROM app.inventory_custody_events WHERE lot_id=?", lot);
         db.update("DELETE FROM app.inventory_movements WHERE lot_id=?", lot);
         db.update("DELETE FROM app.inventory_assignments WHERE lot_id=?", lot);
+        // V36: la operacion de creacion referencia al lote y debe borrarse antes.
+        db.update("DELETE FROM app.inventory_lot_creation_operations WHERE lot_id=?", lot);
         db.update("DELETE FROM app.inventory_lots WHERE id=?", lot);
         db.update("DELETE FROM app.inventory_campaign_participants WHERE campaign_id=?", campaign);
         db.update("DELETE FROM app.inventory_campaigns WHERE id=?", campaign);

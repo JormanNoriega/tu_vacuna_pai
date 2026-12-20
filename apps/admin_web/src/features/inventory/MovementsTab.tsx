@@ -1,8 +1,7 @@
 import { Card, EmptyState, ErrorBanner, Table } from '../../components/ui'
 import { formatDateTime } from '../../lib/dates'
 import { useMovements } from './api'
-
-const kindLabel: Record<string, string> = { ENTRY: 'Entrada', DISPATCH: 'Entrega a vacunador', RETURN: 'Devolución', DEPOT_CORRECTION: 'Regularización de depósito' }
+import { movementKindLabel as kindLabel } from './types'
 
 export function MovementsTab({ institutionId }: { institutionId: string }) {
   const movements = useMovements(institutionId)

@@ -18,6 +18,9 @@
 9. [Plan de inventario, entregas, conciliación y consumo](13-plan-inventario-entregas-consumo.md).
 10. [Interfaz guiada: entrega directa y organización de jornadas](14-flujo-entregas-jornadas.md).
 11. [Custodia y cierre: módulo integrado inicial y límites de habilitación](15-custodia-y-cierre-integrado.md).
+12. [Auditoría integral del flujo (2026-12-20)](16-auditoria-integral-flujo.md).
+13. [Diseño funcional e implementación: saneamiento y depósito institucional](17-diseno-etapas-0-1.md).
+14. [Diseño funcional e implementación: custodia consolidada por vacunador y lote](18-diseno-etapa-2-custodia.md).
 
 ## Decisiones centrales
 

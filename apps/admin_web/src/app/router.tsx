@@ -16,6 +16,7 @@ const GlobalUsersPage = lazy(() => import('../features/admin/GlobalUsersPage').t
 const InventoryPage = lazy(() => import('../features/inventory/InventoryPage').then((m) => ({ default: m.InventoryPage })))
 const DeliveriesPage = lazy(() => import('../features/inventory/DeliveriesPage').then((m) => ({ default: m.DeliveriesPage })))
 const DeliveryDetailPage = lazy(() => import('../features/inventory/DeliveryDetailPage').then((m) => ({ default: m.DeliveryDetailPage })))
+const DeliveryActPrintPage = lazy(() => import('../features/inventory/custody/DeliveryActPrintPage').then((m) => ({ default: m.DeliveryActPrintPage })))
 const GeographyPage = lazy(() => import('../features/geography/GeographyPage').then((m) => ({ default: m.GeographyPage })))
 const PatientPage = lazy(() => import('../features/patients/PatientPage').then((m) => ({ default: m.PatientPage })))
 const StatisticsPage = lazy(() => import('../features/statistics/StatisticsPage').then((m) => ({ default: m.StatisticsPage })))
@@ -37,6 +38,8 @@ const page = (node: ReactNode) => <Suspense fallback={<EmptyState>Cargando…</E
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
+  // Vista de impresión sin el marco de la aplicación.
+  { path: '/actas/:actId/imprimir', element: <RequireAdmin>{page(<DeliveryActPrintPage />)}</RequireAdmin> },
   {
     path: '/',
     element: (

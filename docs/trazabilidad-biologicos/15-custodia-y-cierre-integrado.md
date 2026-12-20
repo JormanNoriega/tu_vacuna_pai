@@ -2,10 +2,13 @@
 
 ## Estado
 
-Implementación local de API, persistencia y Flutter. **No desplegada ni habilitada
-en producción.** Requiere V39 y `APP_INVENTORY_CUSTODY_WORKFLOW_ENABLED=true`, además
-de la API base de inventario. El indicador nuevo permanece `false`; las
-recepciones y devoluciones anteriores no necesitan habilitarlo.
+Implementación de API, persistencia, Flutter y web. Requiere V39 y
+`app.inventory.custody-workflow-enabled=true` además de la API base de inventario.
+**Actualización 2026-12-20:** `application.yml` lo habilita por defecto (`true`),
+porque la web y el móvil ya usan este flujo; el valor por defecto del código
+(`@Value(...:false)`) solo aplica si la propiedad falta. Las reservas y claves de
+instalación quedan en `false` (ver doc 16, H1). Las recepciones y devoluciones
+anteriores no dependen de este indicador.
 
 V38 ya existe en el repositorio y no se modifica. Antes de desplegar debe
 verificarse la historia Flyway real; no asumir la versión remota a partir de
