@@ -193,7 +193,7 @@ public class PatientSubEntitiesWriter {
     }
     demographics.save(new PatientDemographicEntity(
         patientId,
-        Strings.blankToNull(dto.gender()),
+        PatientFieldParser.normalizeGender(dto.gender()),
         Strings.blankToNull(dto.ethnicity()),
         PatientFieldParser.normalizeUpper(dto.sexualOrientation()),
         Strings.blankToNull(dto.educationLevel()),

@@ -1,6 +1,6 @@
 # Tu Vacuna PAI · Panel de administración web (React)
 
-Reemplazo progresivo del panel Flutter web (`apps/mobile/.../admin_web_*`).
+Panel de administración web. Reemplazó al panel Flutter web (vistas `admin_web_*`, ya retiradas de `apps/mobile`).
 La app Flutter sigue siendo el cliente móvil/tablet offline-first; este panel es **solo online**.
 
 ## Stack
@@ -20,24 +20,25 @@ npm run dev                  # http://localhost:5173 (requiere la API Spring en 
 ## Estructura
 - `src/auth` — sesión Supabase, `/me`, guard por rol (`SUPER_ADMIN`, `ADMIN_INSTITUTION` o permiso `USER_MANAGE`).
 - `src/api/client.ts` — cliente tipado con JWT de Supabase; `unwrap()` lanza `ApiError` para distinguir "no disponible" de cero.
-- `src/app/navigation.ts` — secciones del menú; `migrated: false` marca las que siguen en Flutter.
+- `src/app/navigation.ts` — secciones del menú por rol; `src/app/router.tsx` — página de cada sección.
 - `src/features/*` — una carpeta por módulo.
 
-## Estado de la migración
-| Sección | Ruta | Estado |
+## Secciones
+| Sección | Ruta | Notas |
 |---|---|---|
-| Inicio | `/` | Migrada |
-| Historial clínico (registro, expediente, reportes) | `/historial` | Migrada |
-| Ficha integral del paciente | `/pacientes/:id` | Migrada (consulta y edición de demografía, contacto, residencia y antecedentes) |
-| Personal y vacunadores | `/personal` | Migrada |
-| Estadísticas | `/estadisticas` | Migrada |
-| Catálogo (institucional y global) | `/catalogo` | Migrada |
-| Inventario (lotes, movimientos, ajustes, lotes declarados) | `/inventario` | Migrada |
-| Entregas, jornadas, devoluciones y ficha de entrega | `/entregas`, `/entregas/:id` | Migrada |
-| Visor geográfico | `/geografia` | Migrada (requiere `app.geography.enabled` en la API) |
-| Instituciones y usuarios globales (SUPER_ADMIN) | `/instituciones`, `/usuarios-globales` | Migrada |
+| Inicio | `/` | |
+| Historial clínico (registro, expediente, reportes) | `/historial` | |
+| Ficha integral del paciente | `/pacientes/:id` | consulta y edición de demografía, contacto, residencia y antecedentes |
+| Personal y vacunadores | `/personal` | |
+| Estadísticas | `/estadisticas` | |
+| Catálogo (institucional y global) | `/catalogo` | |
+| Inventario (lotes, movimientos, ajustes, lotes declarados) | `/inventario` | |
+| Entregas, jornadas, devoluciones y ficha de entrega | `/entregas`, `/entregas/:id` | |
+| Visor geográfico | `/geografia` | requiere `app.geography.enabled` en la API |
+| Instituciones y usuarios globales (SUPER_ADMIN) | `/instituciones`, `/usuarios-globales` | |
 
-Pendiente: validar cada sección con sesiones reales por rol y, después, retirar los `admin_web_*` de Flutter.
+Validado contra la API real con una cuenta ADMIN_INSTITUTION de pruebas (todas las lecturas y las escrituras de la ficha del paciente).
+Pendiente: recorrido con SUPER_ADMIN y mejora visual general.
 
 ## Contrato de la API
 - Todas las consultas usan tipos generados desde `docs/api/openapi.yaml` (`npm run gen:api`).

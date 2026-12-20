@@ -17,7 +17,7 @@ export function CustodyEventsTab({ institutionId, canWrite }: { institutionId: s
         <Table head={['Vacuna / lote', 'Frascos', 'Estado', 'Reporte', 'Confirmación', '']}>
           {events.data?.map((e) => (
             <tr key={e.id}>
-              <td className="px-3 py-2">{e.vaccineName} · {e.lotNumber}</td>
+              <td className="px-3 py-2"><p>{e.vaccineName}</p><p className="font-mono text-xs text-muted">{e.lotNumber}</p></td>
               <td className="px-3 py-2 tabular-nums">{e.vialCount}</td>
               <td className="px-3 py-2">{custodyEventStatusLabel[e.status] ?? e.status}</td>
               <td className="px-3 py-2 text-muted">{e.reportNote ?? '—'}</td>

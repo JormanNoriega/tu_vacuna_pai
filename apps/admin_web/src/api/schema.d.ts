@@ -3954,7 +3954,11 @@ export interface components {
             justification: string;
         };
         UpdatePatientDemographicsRequest: {
-            gender?: string | null;
+            /**
+             * @description Codigo del catalogo de referencia `gender`. Vacio o null limpia el genero. Se aceptan alias en ingles (MALE, FEMALE, TRANSGENDER, OTHER, INDETERMINATE), que la API guarda con el codigo del catalogo.
+             * @enum {string|null}
+             */
+            gender?: "MASCULINO" | "FEMENINO" | "TRANSGENERO" | "INDETERMINADO" | null;
             ethnicity?: string | null;
             educationLevel?: string | null;
         };

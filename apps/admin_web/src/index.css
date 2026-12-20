@@ -1,17 +1,46 @@
 @import 'tailwindcss';
 
-/* Paleta aprobada (docs/administracion-redesign.md, referencia Stitch). */
+/* Tokens de tu_vacuna_pai_design_system.md (raíz del repo). */
 @theme {
   --color-primary: #0037b0;
   --color-primary-hover: #002a87;
+  --color-primary-container: #1d4ed8;
+  --color-primary-soft: #e5eeff;
   --color-secondary: #006a63;
+  --color-secondary-container: #99efe5;
+  --color-on-secondary-container: #003733;
+
+  /* Lienzo (surface-container-low) vs. contenedores de datos (surface-container-lowest). */
   --color-canvas: #eff4ff;
   --color-surface: #ffffff;
-  --color-line: #c4c5d7;
-  --color-ink: #141b2b;
-  --color-muted: #444655;
-  --color-danger: #ba1a1a;
-  --font-sans: 'Inter', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --color-subtle: #f5f8ff;
+  --color-line: #dfe4f0;
+  --color-line-strong: #c4c5d7;
+  --color-ink: #0b1c30;
+  --color-muted: #434655;
+  --color-faint: #747686;
+
+  --color-danger: #bf0715;
+  --color-danger-container: #ffdad6;
+  --color-on-danger-container: #690005;
+  --color-success: #006d30;
+  --color-success-container: #c5ffca;
+  --color-on-success-container: #00210a;
+  --color-warning: #904d00;
+  --color-warning-container: #ffdcc3;
+  --color-on-warning-container: #2f1500;
+
+  /* Series de gráficas: pasos validados (CVD, banda de luminosidad y contraste 3:1)
+     de la misma familia que primary/secondary; los tonos de marca no pasan como serie. */
+  --color-series-1: #1757ac;
+  --color-series-2: #00a888;
+  --color-grid: #e7e7e7;
+
+  --font-sans: 'Instrument Sans', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Mulish', 'Instrument Sans', system-ui, sans-serif;
+  --font-mono: 'Spline Sans Mono', ui-monospace, 'Cascadia Mono', monospace;
+  --shadow-card: 0 1px 2px rgb(11 28 48 / 0.04);
+  --shadow-float: 0 8px 24px rgb(11 28 48 / 0.12), 0 1px 3px rgb(11 28 48 / 0.08);
 }
 
 html,
@@ -21,11 +50,26 @@ body,
 }
 
 body {
-  @apply bg-canvas text-ink antialiased;
+  @apply bg-canvas font-sans text-ink antialiased;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
 }
 
 :focus-visible {
   @apply outline-2 outline-offset-2 outline-primary;
+}
+
+/* Tiras desplazables (pestañas) sin barra visible: el desplazamiento sigue
+   funcionando con rueda, táctil y teclado. */
+.scrollbar-none {
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

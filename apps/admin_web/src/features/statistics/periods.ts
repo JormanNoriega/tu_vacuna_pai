@@ -38,3 +38,14 @@ export function seriesLabel(label: string, granularity: string): string {
   if (granularity === 'week') return label.length >= 10 ? label.slice(5).replace(/-/g, '/') : label
   return label.length >= 10 ? label.slice(8) : label
 }
+
+const longMonths = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+
+/** Título legible del período en el tooltip: "Semana del 26 oct 2026", "octubre de 2026", "26 oct 2026". */
+export function seriesTitle(label: string, granularity: string): string {
+  const [y, m, d] = label.split('-').map(Number)
+  if (!y || !m) return label
+  if (granularity === 'month') return `${longMonths[m - 1]} de ${y}`
+  const day = `${d} ${monthNames[m - 1]?.toLowerCase()} ${y}`
+  return granularity === 'week' ? `Semana del ${day}` : day
+}

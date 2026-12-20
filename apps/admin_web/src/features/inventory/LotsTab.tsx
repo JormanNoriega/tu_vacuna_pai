@@ -1,19 +1,22 @@
 import type { Schemas } from '../../api/client'
 import { useMemo, useState, type FormEvent } from 'react'
+import { Plus } from 'lucide-react'
 import { Button } from '../../components/Button'
 import { Dialog } from '../../components/Dialog'
-import { Card, EmptyState, ErrorBanner, Field, Input, Select, Table } from '../../components/ui'
+import { Card, EmptyState, ErrorBanner, Field, Input, Select, StatusBadge, Table, TableFooter, Toolbar } from '../../components/ui'
 import { useOperationId } from '../../components/useOperationId'
-import { formatDate, toInputDate } from '../../lib/dates'
+import { daysAgo, formatDate, toInputDate } from '../../lib/dates'
 import { useInstitutionVaccines } from '../catalog/api'
 import { useInvPost, useLots } from './api'
 import type { Lot } from './types'
+import { EXPIRY_WINDOW_DAYS } from './lotSummary'
 
 export function LotsTab({ institutionId, canWrite }: { institutionId: string; canWrite: boolean }) {
   const lots = useLots(institutionId)
   const [text, setText] = useState('')
   const [entry, setEntry] = useState<Lot | 'new' | null>(null)
   const today = toInputDate(new Date())
+  const expiryLimit = daysAgo(-EXPIRY_WINDOW_DAYS)
 
   const rows = useMemo(() => {
     const q = text.trim().toLowerCase()
@@ -24,38 +27,52 @@ export function LotsTab({ institutionId, canWrite }: { institutionId: string; ca
 
   return (
     <div className="space-y-4">
-      <Card className="flex flex-wrap items-center gap-3">
-        <Input type="search" placeholder="Vacuna, lote o laboratorio" value={text} onChange={(e) => setText(e.target.value)} className="w-80" aria-label="Buscar lote" />
-        <span className="text-sm text-muted">{rows.length} lotes</span>
-        <div className="flex-1" />
-        {canWrite && <Button onClick={() => setEntry('new')}>Registrar lote nuevo</Button>}
+      <Card className="p-0">
+        <Toolbar>
+          <Input type="search" placeholder="Buscar por vacuna, lote o laboratorio" value={text} onChange={(e) => setText(e.target.value)} className="w-full max-w-sm" aria-label="Buscar lote" />
+          <div className="flex-1" />
+          {canWrite && <Button onClick={() => setEntry('new')}><Plus size={16} aria-hidden /> Registrar lote nuevo</Button>}
+        </Toolbar>
+        {lots.isError ? (
+          <div className="p-5"><ErrorBanner message={`No se pudo consultar el inventario: ${lots.error.message}`} onRetry={() => void lots.refetch()} /></div>
+        ) : (
+          <>
+            <Table head={['Vacuna / laboratorio', 'Lote', 'Vencimiento', 'Dosis/frasco', 'Frascos en depósito', 'Estado', '']}>
+              {rows.map((l) => (
+                <tr key={l.id}>
+                  <td>
+                    <p className="font-semibold text-ink">{l.vaccineName}</p>
+                    <p className="text-xs text-muted">{l.manufacturer}</p>
+                  </td>
+                  <td className="font-mono text-[13px]">{l.lotNumber}</td>
+                  <td className="whitespace-nowrap">
+                    <span className="font-mono text-[13px] font-medium">{formatDate(l.expiresOn)}</span>
+                  </td>
+                  <td className="tabular-nums">{l.dosesPerVial}</td>
+                  <td className={`font-mono text-[13px] font-semibold ${l.availableVials > 0 ? 'text-primary' : 'text-danger'}`}>{l.availableVials}</td>
+                  <td><LotStatus lot={l} today={today} expiryLimit={expiryLimit} /></td>
+                  <td className="text-right">{canWrite && <Button variant="secondary" onClick={() => setEntry(l)}>Registrar entrada</Button>}</td>
+                </tr>
+              ))}
+            </Table>
+            {lots.isPending && <EmptyState>Cargando lotes…</EmptyState>}
+            {!lots.isPending && rows.length === 0 && <EmptyState>No hay lotes registrados.</EmptyState>}
+          </>
+        )}
+        <TableFooter>Mostrando {rows.length} de {lots.data?.length ?? 0} lotes</TableFooter>
       </Card>
-      {lots.isError ? (
-        <ErrorBanner message={`No se pudo consultar el inventario: ${lots.error.message}`} onRetry={() => void lots.refetch()} />
-      ) : (
-        <Card className="p-0">
-          <Table head={['Vacuna', 'Lote', 'Laboratorio', 'Vence', 'Dosis/frasco', 'Frascos en depósito', '']}>
-            {rows.map((l) => (
-              <tr key={l.id}>
-                <td className="px-3 py-2 font-medium">{l.vaccineName}</td>
-                <td className="px-3 py-2">{l.lotNumber}</td>
-                <td className="px-3 py-2">{l.manufacturer}</td>
-                <td className={`px-3 py-2 ${l.expiresOn < today ? 'text-danger' : ''}`}>{formatDate(l.expiresOn)}{l.expiresOn < today && ' (vencido)'}</td>
-                <td className="px-3 py-2 tabular-nums">{l.dosesPerVial}</td>
-                <td className="px-3 py-2 tabular-nums">{l.availableVials}</td>
-                <td className="px-3 py-2 text-right">{canWrite && <Button variant="secondary" onClick={() => setEntry(l)}>Registrar entrada</Button>}</td>
-              </tr>
-            ))}
-          </Table>
-          {lots.isPending && <EmptyState>Cargando lotes…</EmptyState>}
-          {!lots.isPending && rows.length === 0 && <EmptyState>No hay lotes registrados.</EmptyState>}
-        </Card>
-      )}
       <Dialog open={entry !== null} onClose={() => setEntry(null)} title={entryTitle(entry)}>
         {entry !== null && <EntryForm institutionId={institutionId} lot={entry === 'new' ? undefined : entry} onClose={() => setEntry(null)} />}
       </Dialog>
     </div>
   )
+}
+
+function LotStatus({ lot, today, expiryLimit }: { lot: Lot; today: string; expiryLimit: string }) {
+  if (lot.expiresOn < today) return <StatusBadge status="CANCELLED" label="Vencido" />
+  if (lot.availableVials <= 0) return <StatusBadge status={undefined} label="Sin existencias" />
+  if (lot.expiresOn <= expiryLimit) return <StatusBadge status="IN_PROGRESS" label="Por vencer" />
+  return <StatusBadge status="ACTIVE" label="Disponible" />
 }
 
 function entryTitle(entry: Lot | 'new' | null): string {

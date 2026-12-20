@@ -2,7 +2,7 @@ import type { Schemas } from '../../api/client'
 import { useState, type FormEvent } from 'react'
 import { Button } from '../../components/Button'
 import { Dialog } from '../../components/Dialog'
-import { Card, EmptyState, ErrorBanner, Field, Input, Select, StatusBadge, Table } from '../../components/ui'
+import { Card, CardHeader, EmptyState, ErrorBanner, Field, Input, Select, StatusBadge, Table, TableFooter } from '../../components/ui'
 import { useOperationId } from '../../components/useOperationId'
 import { formatDate } from '../../lib/dates'
 import { useCampaigns, useInvPost, useParticipants } from './api'
@@ -23,15 +23,17 @@ export function CampaignsTab({ institutionId, canWrite }: { institutionId: strin
 
   return (
     <div className="space-y-4">
-      <Card className="flex items-center justify-between">
-        <span className="text-sm text-muted">{campaigns.data?.length ?? 0} jornadas</span>
-        {canWrite && <Button onClick={() => setCreating(true)}>Nueva jornada</Button>}
-      </Card>
       {post.isError && <ErrorBanner message={post.error.message} />}
+      <Card className="p-0">
+        <CardHeader
+          title="Jornadas"
+          description="Jornadas intramurales y extramurales con su equipo de vacunadores."
+          actions={canWrite && <Button onClick={() => setCreating(true)}>Nueva jornada</Button>}
+        />
       {campaigns.isError ? (
-        <ErrorBanner message={`No se pudieron consultar las jornadas: ${campaigns.error.message}`} onRetry={() => void campaigns.refetch()} />
+        <div className="p-5"><ErrorBanner message={`No se pudieron consultar las jornadas: ${campaigns.error.message}`} onRetry={() => void campaigns.refetch()} /></div>
       ) : (
-        <Card className="p-0">
+        <>
           <Table head={['Jornada', 'Lugar', 'Inicio', 'Fin', 'Estado', '']}>
             {[...(campaigns.data ?? [])].sort((a, b) => b.startsOn.localeCompare(a.startsOn)).map((c) => (
               <tr key={c.id}>
@@ -49,8 +51,10 @@ export function CampaignsTab({ institutionId, canWrite }: { institutionId: strin
           </Table>
           {campaigns.isPending && <EmptyState>Cargando…</EmptyState>}
           {campaigns.data?.length === 0 && <EmptyState>No hay jornadas registradas.</EmptyState>}
-        </Card>
+        </>
       )}
+        <TableFooter>{campaigns.data?.length ?? 0} jornadas</TableFooter>
+      </Card>
       <Dialog open={creating} onClose={() => setCreating(false)} title="Nueva jornada">
         {creating && <CampaignForm institutionId={institutionId} onClose={() => setCreating(false)} />}
       </Dialog>

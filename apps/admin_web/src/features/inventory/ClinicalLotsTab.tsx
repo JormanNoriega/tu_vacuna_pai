@@ -21,7 +21,7 @@ export function ClinicalLotsTab({ institutionId, canWrite }: { institutionId: st
             <tr key={p.id}>
               <td className="whitespace-nowrap px-3 py-2">{formatDateTime(p.declaredAt)}</td>
               <td className="px-3 py-2">{p.vaccineName}</td>
-              <td className="px-3 py-2 font-medium">{p.lotNumber}</td>
+              <td className="px-3 py-2 font-mono text-[13px] font-medium">{p.lotNumber}</td>
               <td className="px-3 py-2">{p.manufacturer}</td>
               <td className="px-3 py-2">{formatDate(p.expiresOn)}</td>
               <td className="px-3 py-2 text-right">{canWrite && <Button variant="secondary" onClick={() => setResolving(p)}>Asociar a lote</Button>}</td>

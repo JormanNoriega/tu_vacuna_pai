@@ -5,9 +5,10 @@ import { hasPermission } from '../../auth/roles'
 import { Button } from '../../components/Button'
 import { Dialog } from '../../components/Dialog'
 import { PageHeader } from '../../components/PageHeader'
-import { Card, EmptyState, ErrorBanner, StatusBadge, Table } from '../../components/ui'
+import { Card, CardHeader, EmptyState, ErrorBanner, StatusBadge, Table } from '../../components/ui'
 import { formatDate, formatDateTime } from '../../lib/dates'
 import { useDepartments, useMunicipalities, usePatient, usePatientAttentions, type Patient } from './api'
+import { genderLabel, normalizeGender } from './gender'
 import { AddressForm, ContactForm, DemographicsForm, HistoriesForm } from './PatientForms'
 
 type Editing = 'demographics' | 'contact' | 'address' | 'histories' | null
@@ -32,7 +33,7 @@ export function PatientPage() {
       <PageHeader
         title={fullName}
         description={p ? `${p.documentType} ${p.documentNumber}` : undefined}
-        actions={<Link to="/historial?tab=expediente" className="text-sm font-medium text-primary hover:underline">← Volver al expediente</Link>}
+        actions={<Link to="/historial?tab=expediente" className="inline-flex h-10 items-center rounded-lg border border-line-strong bg-surface px-4 text-sm font-semibold text-ink transition-colors duration-100 hover:border-primary/40 hover:bg-primary-soft/60">← Volver al expediente</Link>}
       />
       {patient.isError ? (
         <ErrorBanner message={`No se pudo cargar la ficha: ${patient.error.message}`} onRetry={() => void patient.refetch()} />
@@ -52,7 +53,7 @@ export function PatientPage() {
           </Section>
 
           <Section title="Datos complementarios" onEdit={canWrite ? () => setEditing('demographics') : undefined}>
-            <Info label="Género" value={sexLabel[p.demographics?.gender ?? ''] ?? p.demographics?.gender} />
+            <Info label="Género" value={(() => { const g = normalizeGender(p.demographics?.gender); return g ? genderLabel[g] : p.demographics?.gender })()} />
             <Info label="Etnia" value={p.demographics?.ethnicity} />
             <Info label="Escolaridad" value={p.demographics?.educationLevel} />
             <Info label="Orientación sexual" value={p.demographics?.sexualOrientation} />
@@ -120,7 +121,7 @@ export function PatientPage() {
 
           <div className="lg:col-span-2">
             <Card className="p-0">
-              <h2 className="px-4 pt-4 font-semibold">Vacunación</h2>
+              <CardHeader title="Vacunación" />
               {attentions.isError ? (
                 <div className="p-4"><ErrorBanner message="No se pudieron cargar las atenciones." onRetry={() => void attentions.refetch()} /></div>
               ) : (
@@ -132,7 +133,7 @@ export function PatientPage() {
                           <td className="whitespace-nowrap px-3 py-2">{formatDateTime(d.applicationDate ?? a.attentionDate)}</td>
                           <td className="px-3 py-2">{d.vaccineNameSnapshot}</td>
                           <td className="px-3 py-2">{d.doseLabelSnapshot ?? '—'}</td>
-                          <td className="px-3 py-2">{d.lotNumber ?? '—'}</td>
+                          <td className="px-3 py-2 font-mono text-[13px]">{d.lotNumber ?? '—'}</td>
                           <td className="px-3 py-2"><StatusBadge status={a.status} /></td>
                           <td className="px-3 py-2"><StatusBadge status={d.status} /></td>
                         </tr>
@@ -184,7 +185,7 @@ function Section({ title, onEdit, children }: { title: string; onEdit?: () => vo
   return (
     <Card>
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="font-semibold">{title}</h2>
+        <h2 className="text-lg font-bold">{title}</h2>
         {onEdit && <Button variant="secondary" onClick={onEdit}>Editar</Button>}
       </div>
       <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2">{children}</dl>
@@ -195,7 +196,7 @@ function Section({ title, onEdit, children }: { title: string; onEdit?: () => vo
 function Info({ label, value }: { label: string; value?: ReactNode }) {
   return (
     <div>
-      <dt className="text-xs text-muted">{label}</dt>
+      <dt className="text-xs font-semibold text-muted">{label}</dt>
       <dd className="text-sm">{value || '—'}</dd>
     </div>
   )

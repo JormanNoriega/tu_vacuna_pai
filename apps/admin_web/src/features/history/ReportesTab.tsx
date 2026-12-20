@@ -53,7 +53,7 @@ export function ReportesTab() {
       </Card>
 
       <Card>
-        <h2 className="mb-3 font-semibold">Resumen del período</h2>
+        <h2 className="mb-3 text-lg font-bold">Resumen del período</h2>
         {summary.isError ? (
           <ErrorBanner message={`No se pudo cargar el resumen: ${summary.error.message}`} onRetry={() => void summary.refetch()} />
         ) : (

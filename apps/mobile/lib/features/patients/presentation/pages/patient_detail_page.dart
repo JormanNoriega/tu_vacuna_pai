@@ -1240,7 +1240,18 @@ class _DemographicsDialog extends StatefulWidget {
 }
 
 class _DemographicsDialogState extends State<_DemographicsDialog> {
-  late String? _gender = widget.gender;
+  // Codigos del catalogo de referencia `gender`; datos antiguos pueden traer
+  // alias en ingles, que se llevan al codigo del catalogo para el dropdown.
+  late String? _gender = _normalizeGender(widget.gender);
+
+  static String? _normalizeGender(String? raw) =>
+      switch (raw?.trim().toUpperCase()) {
+        'MASCULINO' || 'MALE' => 'MASCULINO',
+        'FEMENINO' || 'FEMALE' => 'FEMENINO',
+        'TRANSGENERO' || 'TRANSGENDER' || 'OTHER' => 'TRANSGENERO',
+        'INDETERMINADO' || 'INDETERMINATE' => 'INDETERMINADO',
+        _ => null,
+      };
   late final TextEditingController _ethnicity = TextEditingController(
     text: widget.ethnicity,
   );
@@ -1276,9 +1287,13 @@ class _DemographicsDialogState extends State<_DemographicsDialog> {
                   ),
           ),
           items: const [
-            DropdownMenuItem(value: 'MALE', child: Text('Masculino')),
-            DropdownMenuItem(value: 'FEMALE', child: Text('Femenino')),
-            DropdownMenuItem(value: 'OTHER', child: Text('Otro')),
+            DropdownMenuItem(value: 'MASCULINO', child: Text('Masculino')),
+            DropdownMenuItem(value: 'FEMENINO', child: Text('Femenino')),
+            DropdownMenuItem(value: 'TRANSGENERO', child: Text('Transgenero')),
+            DropdownMenuItem(
+              value: 'INDETERMINADO',
+              child: Text('Indeterminado'),
+            ),
           ],
           onChanged: (value) => setState(() => _gender = value),
         ),

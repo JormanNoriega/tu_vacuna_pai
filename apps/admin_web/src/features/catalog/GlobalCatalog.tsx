@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Button } from '../../components/Button'
-import { Card, EmptyState, ErrorBanner, Input, StatusBadge, Table } from '../../components/ui'
+import { Card, EmptyState, ErrorBanner, Input, StatusBadge, Table, TableFooter, Toolbar } from '../../components/ui'
 import { globalOptionTypes, useDeactivateVaccine, useGlobalVaccines, type Vaccine } from './api'
 import { OptionsDialog } from './OptionsDialog'
 import { VaccineFormDialog } from './VaccineFormDialog'
@@ -25,22 +25,22 @@ export function GlobalCatalog({ canWrite }: { canWrite: boolean }) {
 
   return (
     <div className="space-y-4">
-      <Card className="flex flex-wrap items-center gap-3">
-        <Input type="search" placeholder="Buscar por nombre o código" value={text} onChange={(e) => setText(e.target.value)} className="w-80" aria-label="Buscar vacuna" />
-        <span className="text-sm text-muted">{rows.length} vacunas</span>
-        <div className="flex-1" />
-        {canWrite && <Button onClick={() => setEditing('new')}>Nueva vacuna</Button>}
-      </Card>
       {deactivate.isError && <ErrorBanner message={`No se pudo desactivar: ${deactivate.error.message}`} />}
+      <Card className="p-0">
+        <Toolbar>
+          <Input type="search" placeholder="Buscar por nombre o código" value={text} onChange={(e) => setText(e.target.value)} className="w-full max-w-sm" aria-label="Buscar vacuna" />
+          <div className="flex-1" />
+          {canWrite && <Button onClick={() => setEditing('new')}>Nueva vacuna</Button>}
+        </Toolbar>
       {vaccines.isError ? (
-        <ErrorBanner message={`No se pudo cargar el catálogo: ${vaccines.error.message}`} onRetry={() => void vaccines.refetch()} />
+        <div className="p-5"><ErrorBanner message={`No se pudo cargar el catálogo: ${vaccines.error.message}`} onRetry={() => void vaccines.refetch()} /></div>
       ) : (
-        <Card className="p-0">
+        <>
           <Table head={['Vacuna', 'Código', 'Categoría', 'Dosis máx.', 'Edad (meses)', 'Estado', '']}>
             {rows.map((v) => (
               <tr key={v.id}>
                 <td className="px-3 py-2 font-medium">{v.name}</td>
-                <td className="px-3 py-2">{v.code}</td>
+                <td className="px-3 py-2 font-mono text-[13px]">{v.code}</td>
                 <td className="px-3 py-2">{v.category}</td>
                 <td className="px-3 py-2 tabular-nums">{v.maxDoses}</td>
                 <td className="px-3 py-2 tabular-nums">{v.minAgeMonths ?? '—'} – {v.maxAgeMonths ?? '—'}</td>
@@ -55,8 +55,10 @@ export function GlobalCatalog({ canWrite }: { canWrite: boolean }) {
           </Table>
           {vaccines.isPending && <EmptyState>Cargando catálogo…</EmptyState>}
           {!vaccines.isPending && rows.length === 0 && <EmptyState>No hay vacunas que coincidan.</EmptyState>}
-        </Card>
+        </>
       )}
+        <TableFooter>Mostrando {rows.length} de {vaccines.data?.length ?? 0} vacunas</TableFooter>
+      </Card>
       <VaccineFormDialog target={editing} onClose={() => setEditing(null)} />
       {options && (
         <OptionsDialog

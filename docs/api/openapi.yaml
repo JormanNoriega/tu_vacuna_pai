@@ -2622,7 +2622,14 @@ components:
     UpdatePatientDemographicsRequest:
       type: object
       properties:
-        gender: { type: string, maxLength: 20, nullable: true }
+        gender:
+          type: string
+          nullable: true
+          enum: [MASCULINO, FEMENINO, TRANSGENERO, INDETERMINADO, null]
+          description: >-
+            Codigo del catalogo de referencia `gender`. Vacio o null limpia el genero.
+            Se aceptan alias en ingles (MALE, FEMALE, TRANSGENDER, OTHER, INDETERMINATE),
+            que la API guarda con el codigo del catalogo.
         ethnicity: { type: string, maxLength: 80, nullable: true }
         educationLevel: { type: string, maxLength: 120, nullable: true }
     UpdatePatientMedicalHistoriesRequest:

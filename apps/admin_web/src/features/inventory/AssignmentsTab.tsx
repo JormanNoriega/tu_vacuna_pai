@@ -3,7 +3,7 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '../../components/Button'
 import { Dialog } from '../../components/Dialog'
-import { Card, EmptyState, ErrorBanner, Field, Input, Select, Table } from '../../components/ui'
+import { Card, EmptyState, ErrorBanner, Field, Input, Select, StatusBadge, Table, TableFooter, Toolbar } from '../../components/ui'
 import { useOperationId } from '../../components/useOperationId'
 import { formatDate, formatDateTime, toInputDate } from '../../lib/dates'
 import { useAssignments, useCampaigns, useInvPost, useLots } from './api'
@@ -23,38 +23,43 @@ export function AssignmentsTab({ institutionId, canWrite }: { institutionId: str
 
   return (
     <div className="space-y-4">
-      <Card className="flex flex-wrap items-center gap-3">
-        <Select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Estado">
-          <option value="">Todos los estados</option>
-          {Object.entries(assignmentStatusLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-        </Select>
-        <span className="text-sm text-muted">{rows.length} entregas</span>
-        <div className="flex-1" />
-        {canWrite && <Button onClick={() => setCreating(true)}>Nueva entrega</Button>}
-      </Card>
+      <Card className="p-0">
+        <Toolbar>
+          <Select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Estado">
+            <option value="">Todos los estados</option>
+            {Object.entries(assignmentStatusLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </Select>
+          <div className="flex-1" />
+          {canWrite && <Button onClick={() => setCreating(true)}>Nueva entrega</Button>}
+        </Toolbar>
       {assignments.isError ? (
-        <ErrorBanner message={`No se pudieron consultar las entregas: ${assignments.error.message}`} onRetry={() => void assignments.refetch()} />
+        <div className="p-5"><ErrorBanner message={`No se pudieron consultar las entregas: ${assignments.error.message}`} onRetry={() => void assignments.refetch()} /></div>
       ) : (
-        <Card className="p-0">
+        <>
           <Table head={['Despachada', 'Vacunador', 'Vacuna / lote', 'Jornada', 'Enviados', 'Recibidos', 'Resueltos', 'Estado', '']}>
             {rows.map((a) => (
               <tr key={a.id}>
                 <td className="whitespace-nowrap px-3 py-2">{formatDateTime(a.dispatchedAt)}</td>
-                <td className="px-3 py-2">{nameOf(a.vaccinatorId)}</td>
-                <td className="px-3 py-2">{a.vaccineName} · {a.lotNumber}</td>
+                <td className="px-3 py-2 font-semibold">{nameOf(a.vaccinatorId)}</td>
+                <td className="px-3 py-2">
+                  <p>{a.vaccineName}</p>
+                  <p className="font-mono text-xs text-muted">{a.lotNumber}</p>
+                </td>
                 <td className="px-3 py-2">{a.campaignName ?? '—'}</td>
                 <td className="px-3 py-2 tabular-nums">{a.vialCount}</td>
                 <td className="px-3 py-2 tabular-nums">{a.receivedVials}</td>
                 <td className="px-3 py-2 tabular-nums">{a.resolvedVials}</td>
-                <td className="px-3 py-2">{assignmentStatusLabel[a.status] ?? a.status}</td>
+                <td className="px-3 py-2"><StatusBadge status={a.status} label={assignmentStatusLabel[a.status]} /></td>
                 <td className="px-3 py-2 text-right"><Link className="text-sm font-medium text-primary hover:underline" to={`/entregas/${a.id}`}>Detalle</Link></td>
               </tr>
             ))}
           </Table>
           {assignments.isPending && <EmptyState>Cargando entregas…</EmptyState>}
           {!assignments.isPending && rows.length === 0 && <EmptyState>No hay entregas.</EmptyState>}
-        </Card>
+        </>
       )}
+        <TableFooter>Mostrando {rows.length} de {assignments.data?.length ?? 0} entregas</TableFooter>
+      </Card>
       <Dialog open={creating} onClose={() => setCreating(false)} title="Nueva entrega a vacunador">
         {creating && <DispatchForm institutionId={institutionId} onClose={() => setCreating(false)} />}
       </Dialog>

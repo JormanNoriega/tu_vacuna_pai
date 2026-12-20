@@ -6,7 +6,6 @@ import 'package:tu_vacuna_pai/core/network/api_client.dart';
 import 'package:tu_vacuna_pai/features/auth/domain/entities/auth_user.dart';
 import 'package:tu_vacuna_pai/features/auth/domain/entities/session_restore_result.dart';
 import 'package:tu_vacuna_pai/features/dashboard/presentation/pages/dashboard_page.dart';
-import 'package:tu_vacuna_pai/features/dashboard/presentation/widgets/admin_web_sidebar.dart';
 import 'package:tu_vacuna_pai/features/geography/geography_controller.dart';
 
 AuthUser user(List<String> roles) => AuthUser(
@@ -18,7 +17,8 @@ AuthUser user(List<String> roles) => AuthUser(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  for (final width in [390.0]) {
+  // Sin vistas de escritorio: tablets en horizontal usan el mismo diseño móvil.
+  for (final width in [390.0, 1280.0]) {
     testWidgets('acceso institucional en ancho $width', (tester) async {
       await tester.binding.setSurfaceSize(Size(width, 850));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -31,26 +31,11 @@ void main() {
         geographyController: controller, sessionStatus: SessionStatus.offlineAuthorized,
       )));
       await tester.pumpAndSettle();
-      if (width < 960) {
-        await tester.tap(find.byTooltip('Visor geográfico'));
-      } else {
-        await tester.tap(find.byIcon(Icons.map_outlined).first);
-      }
+      await tester.tap(find.byTooltip('Visor geográfico'));
       await tester.pumpAndSettle();
       expect(find.text('El visor requiere una sesión y conexión en línea.'), findsOneWidget);
     });
   }
-
-  testWidgets('menú web abre la sección geográfica', (tester) async {
-    String? section;
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: AdminWebSidebar(
-      selectedSection: 'inicio', onSelectSection: (value) => section = value,
-      onAction: (_) {}, onSignOut: () {}, userName: 'Usuario',
-      institutionName: 'Institución', showGeography: true,
-    ))));
-    await tester.tap(find.byIcon(Icons.map_outlined));
-    expect(section, 'geografia');
-  });
 
   for (final roles in [
     ['VACCINATOR'],

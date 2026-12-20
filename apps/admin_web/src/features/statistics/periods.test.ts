@@ -1,4 +1,4 @@
-import { periodRange, seriesLabel } from './periods'
+import { periodRange, seriesLabel, seriesTitle } from './periods'
 
 const now = new Date(Date.UTC(2026, 11, 17, 15)) // jueves 17-dic-2026
 
@@ -19,5 +19,14 @@ describe('seriesLabel', () => {
     expect(seriesLabel('2026-03', 'month')).toBe('Mar')
     expect(seriesLabel('2026-03-09', 'week')).toBe('03/09')
     expect(seriesLabel('2026-03-09', 'day')).toBe('09')
+  })
+})
+
+describe('seriesTitle', () => {
+  it('formatea la etiqueta del tooltip según la agrupación', () => {
+    expect(seriesTitle('2026-10-26', 'week')).toBe('Semana del 26 oct 2026')
+    expect(seriesTitle('2026-10-26', 'day')).toBe('26 oct 2026')
+    expect(seriesTitle('2026-10', 'month')).toBe('octubre de 2026')
+    expect(seriesTitle('raro', 'day')).toBe('raro')
   })
 })

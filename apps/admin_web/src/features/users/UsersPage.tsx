@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react'
-import { UserPlus } from 'lucide-react'
+import { HeartPulse, Stethoscope, UserCheck, UserPlus, Users } from 'lucide-react'
 import { useSignedIn } from '../../auth/SignedInContext'
 import { Button } from '../../components/Button'
 import { PageHeader } from '../../components/PageHeader'
-import { Card, EmptyState, ErrorBanner, Input, Select, StatusBadge, Table } from '../../components/ui'
+import { StatTile } from '../../components/StatTile'
+import { Card, EmptyState, ErrorBanner, Input, Select, StatusBadge, Table, TableFooter, Toolbar } from '../../components/ui'
 import { professionLabel, roleName, useUsers, type User } from './api'
 import { CreateVaccinatorDialog } from './CreateVaccinatorDialog'
 import { EditUserDialog } from './EditUserDialog'
@@ -47,15 +48,16 @@ export function UsersPage() {
         }
       />
 
-      <section className="mb-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Personal registrado" value={stats?.total} />
-        <Stat label="Usuarios activos" value={stats?.active} />
-        <Stat label="Profesionales de enfermería" value={stats?.nurses} />
-        <Stat label="Auxiliares de enfermería" value={stats?.assistants} />
+      <section className="mb-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatTile icon={Users} label="Personal registrado" value={stats?.total} failed={users.isError} />
+        <StatTile icon={UserCheck} label="Usuarios activos" value={stats?.active} failed={users.isError} />
+        <StatTile icon={Stethoscope} label="Profesionales de enfermería" value={stats?.nurses} failed={users.isError} />
+        <StatTile icon={HeartPulse} label="Auxiliares de enfermería" value={stats?.assistants} failed={users.isError} />
       </section>
 
-      <Card className="mb-4 flex flex-wrap gap-3">
-        <Input type="search" placeholder="Buscar por nombre, correo o documento" value={text} onChange={(e) => resetPage(setText)(e.target.value)} className="w-80" aria-label="Buscar" />
+      <Card className="p-0">
+        <Toolbar>
+        <Input type="search" placeholder="Buscar por nombre, correo o documento" value={text} onChange={(e) => resetPage(setText)(e.target.value)} className="w-full max-w-sm" aria-label="Buscar" />
         <Select value={role} onChange={(e) => resetPage(setRole)(e.target.value)} aria-label="Rol">
           <option value="">Todos los roles</option>
           <option value="VACCINATOR">Vacunador</option>
@@ -67,20 +69,20 @@ export function UsersPage() {
           <option value="ACTIVE">Solo activos</option>
           <option value="INACTIVE">Solo inactivos</option>
         </Select>
-      </Card>
+        </Toolbar>
 
       {users.isError ? (
-        <ErrorBanner message={`No se pudo cargar el personal: ${users.error.message}`} onRetry={() => void users.refetch()} />
+        <div className="p-5"><ErrorBanner message={`No se pudo cargar el personal: ${users.error.message}`} onRetry={() => void users.refetch()} /></div>
       ) : (
-        <Card className="p-0">
+        <>
           <Table head={['Nombre', 'Documento', 'Profesión', 'Roles', 'Estado', '']}>
             {rows.map((u) => (
               <tr key={u.id}>
                 <td className="px-3 py-3">
-                  <p className="font-medium">{u.fullName}</p>
+                  <p className="font-semibold">{u.fullName}</p>
                   <p className="text-xs text-muted">{u.email}</p>
                 </td>
-                <td className="px-3 py-3">{u.documentType ? `${u.documentType} ${u.documentNumber ?? ''}` : '—'}</td>
+                <td className="px-3 py-3 font-mono text-[13px] whitespace-nowrap">{u.documentType ? `${u.documentType} ${u.documentNumber ?? ''}` : '—'}</td>
                 <td className="px-3 py-3">
                   {professionLabel(u.professionCode)}
                   {u.professionalRegistrationNumber && (
@@ -97,15 +99,19 @@ export function UsersPage() {
           </Table>
           {users.isPending && <EmptyState>Cargando personal…</EmptyState>}
           {!users.isPending && rows.length === 0 && <EmptyState>No hay usuarios que coincidan.</EmptyState>}
-          <footer className="flex items-center justify-between border-t border-line px-4 py-3 text-sm">
-            <span className="text-muted">{filtered.length} usuarios · página {current + 1} de {pageCount}</span>
-            <div className="flex gap-2">
-              <Button variant="secondary" disabled={current === 0} onClick={() => setPage(current - 1)}>Anterior</Button>
-              <Button variant="secondary" disabled={current >= pageCount - 1} onClick={() => setPage(current + 1)}>Siguiente</Button>
-            </div>
-          </footer>
-        </Card>
+          <TableFooter
+            actions={
+              <>
+                <Button variant="secondary" disabled={current === 0} onClick={() => setPage(current - 1)}>Anterior</Button>
+                <Button variant="secondary" disabled={current >= pageCount - 1} onClick={() => setPage(current + 1)}>Siguiente</Button>
+              </>
+            }
+          >
+            Mostrando {rows.length} de {filtered.length} usuarios · página {current + 1} de {pageCount}
+          </TableFooter>
+        </>
       )}
+      </Card>
 
       {institutionId && (
         <>
@@ -117,11 +123,3 @@ export function UsersPage() {
   )
 }
 
-function Stat({ label, value }: { label: string; value: number | undefined }) {
-  return (
-    <div className="rounded-lg border border-line bg-surface p-4">
-      <p className="text-sm text-muted">{label}</p>
-      <p className="mt-1 text-2xl font-semibold tabular-nums">{value ?? '—'}</p>
-    </div>
-  )
-}

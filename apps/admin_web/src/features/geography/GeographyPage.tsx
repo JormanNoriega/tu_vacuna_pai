@@ -79,29 +79,44 @@ function toGeoJson(cells: Cell[]) {
   }
 }
 
-function GeoMap({ cells }: { cells: Cell[] }) {
+export function GeoMap({ cells }: { cells: Cell[] }) {
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<maplibregl.Map | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     if (!container.current) return
-    const m = new maplibregl.Map({ container: container.current, style: STYLE_URL, center: [-74.1, 4.6], zoom: 4 })
+    let m: maplibregl.Map
+    try {
+      m = new maplibregl.Map({ container: container.current, style: STYLE_URL, center: [-74.1, 4.6], zoom: 4 })
+    } catch {
+      // La creación de WebGL puede fallar de forma síncrona.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setError('No se pudo iniciar el mapa. Comprueba la conexión y que el navegador admita WebGL.')
+      return
+    }
     m.addControl(new maplibregl.NavigationControl(), 'top-right')
-    m.on('error', () => setError('No se pudo cargar el mapa base.'))
+    m.on('error', () => setError('Algunos recursos del mapa no se pudieron cargar. Comprueba la conexión e inténtalo de nuevo.'))
     m.on('load', () => {
       m.addSource('cells', { type: 'geojson', data: toGeoJson([]) })
       m.addLayer({ id: 'circles', type: 'circle', source: 'cells', paint: { 'circle-radius': 18, 'circle-color': '#0037b0', 'circle-opacity': 0.75, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 1 } })
-      m.addLayer({ id: 'counts', type: 'symbol', source: 'cells', layout: { 'text-field': ['to-string', ['get', 'count']], 'text-size': 12 }, paint: { 'text-color': '#ffffff' } })
+      // Reutilizar una fuente del estilo evita solicitar la fuente predeterminada
+      // de MapLibre, que no está disponible en OpenFreeMap.
+      const font = m.getStyle().layers.flatMap((layer) =>
+        layer.type === 'symbol' && Array.isArray(layer.layout?.['text-font']) ? [layer.layout['text-font']] : [],
+      )[0]
+      m.addLayer({ id: 'counts', type: 'symbol', source: 'cells', layout: { 'text-field': ['to-string', ['get', 'count']], 'text-font': font ?? ['Noto Sans Regular'], 'text-size': 12 }, paint: { 'text-color': '#ffffff' } })
       setLoaded(true)
     })
     map.current = m
     return () => {
       m.remove()
       map.current = null
+      setLoaded(false)
     }
-  }, [])
+  }, [attempt])
 
   useEffect(() => {
     const m = map.current
@@ -117,7 +132,12 @@ function GeoMap({ cells }: { cells: Cell[] }) {
   return (
     <div className="relative">
       <div ref={container} className="h-[480px] w-full rounded-lg" role="region" aria-label="Mapa de atenciones" />
-      {error && <p className="absolute left-3 top-3 rounded bg-surface px-2 py-1 text-xs text-danger">{error}</p>}
+      {error && (
+        <div role="alert" className="absolute left-3 top-3 rounded bg-surface px-3 py-2 text-xs text-danger">
+          <p>{error}</p>
+          <button type="button" className="mt-1 underline" onClick={() => { setError(null); setAttempt((value) => value + 1) }}>Reintentar mapa</button>
+        </div>
+      )}
     </div>
   )
 }

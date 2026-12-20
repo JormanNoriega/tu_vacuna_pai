@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '../../components/Button'
-import { Card, EmptyState, ErrorBanner, Field, Input, StatusBadge, Table } from '../../components/ui'
+import { Card, EmptyState, ErrorBanner, Field, Input, StatusBadge, Table, TableFooter, Toolbar } from '../../components/ui'
 import { dayRangeToInstants, daysAgo, formatDateTime, toInputDate } from '../../lib/dates'
 import { useAttentionHistory } from './api'
 import { filterItems } from './filter'
@@ -28,7 +28,8 @@ export function RegistroTab() {
 
   return (
     <div className="space-y-4">
-      <Card className="flex flex-wrap items-end gap-4">
+      <Card className="p-0">
+        <Toolbar className="items-end">
         <Field label="Desde">
           <Input type="date" value={fromDay} max={toDay} onChange={(e) => changeRange(setFromDay)(e.target.value)} />
         </Field>
@@ -44,24 +45,25 @@ export function RegistroTab() {
             className="w-80"
           />
         </Field>
+        <div className="flex-1" />
         <Button variant="secondary" onClick={() => void history.refetch()} disabled={history.isFetching}>
           {history.isFetching ? 'Actualizando…' : 'Actualizar'}
         </Button>
-      </Card>
+        </Toolbar>
 
       {rangeError ? (
-        <ErrorBanner message={rangeError} />
+        <div className="p-5"><ErrorBanner message={rangeError} /></div>
       ) : history.isError ? (
-        <ErrorBanner message={`No se pudieron consultar las atenciones: ${history.error.message}`} onRetry={() => void history.refetch()} />
+        <div className="p-5"><ErrorBanner message={`No se pudieron consultar las atenciones: ${history.error.message}`} onRetry={() => void history.refetch()} /></div>
       ) : (
-        <Card className="p-0">
+        <>
           <Table head={['Fecha y hora', 'Paciente / documento', 'Biológicos y dosis', 'Vacunador', 'Estado']}>
             {items.map((item) => (
               <tr key={item.id} className="align-top">
                 <td className="whitespace-nowrap px-3 py-3">{formatDateTime(item.date)}</td>
                 <td className="px-3 py-3">
-                  <Link to={`/pacientes/${item.patientId}`} className="font-medium text-primary hover:underline">{item.patientName}</Link>
-                  <p className="text-xs text-muted">{item.document || 'Sin documento'}</p>
+                  <Link to={`/pacientes/${item.patientId}`} className="font-semibold text-ink hover:text-primary hover:underline">{item.patientName}</Link>
+                  <p className="font-mono text-xs text-muted">{item.document || 'Sin documento'}</p>
                 </td>
                 <td className="px-3 py-3">
                   {item.doses.length === 0 ? (
@@ -72,7 +74,7 @@ export function RegistroTab() {
                         <li key={i} className={d.status === 'CANCELLED' ? 'text-muted line-through' : ''}>
                           {d.vaccine}
                           {d.label && ` · ${d.label}`}
-                          {d.lot && <span className="text-xs text-muted"> · Lote {d.lot}</span>}
+                          {d.lot && <span className="font-mono text-xs text-muted"> · {d.lot}</span>}
                         </li>
                       ))}
                     </ul>
@@ -87,21 +89,23 @@ export function RegistroTab() {
           {!history.isPending && items.length === 0 && (
             <EmptyState>{filter ? 'Ninguna atención de esta página coincide con el filtro.' : 'No hay atenciones en el período.'}</EmptyState>
           )}
-          <footer className="flex items-center justify-between border-t border-line px-4 py-3 text-sm">
-            <span className="text-muted">
-              Página {page + 1} · {history.data?.items.length ?? 0} atenciones en esta página
-            </span>
-            <div className="flex gap-2">
+          <TableFooter
+            actions={
+              <>
               <Button variant="secondary" disabled={page === 0 || history.isFetching} onClick={() => setPage((p) => p - 1)}>
                 Anterior
               </Button>
               <Button variant="secondary" disabled={!history.data?.hasNext || history.isFetching} onClick={() => setPage((p) => p + 1)}>
                 Siguiente
               </Button>
-            </div>
-          </footer>
-        </Card>
+              </>
+            }
+          >
+            Página {page + 1} · {history.data?.items.length ?? 0} atenciones en esta página
+          </TableFooter>
+        </>
       )}
+      </Card>
     </div>
   )
 }

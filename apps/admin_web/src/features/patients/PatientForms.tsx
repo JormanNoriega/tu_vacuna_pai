@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Button } from '../../components/Button'
 import { ErrorBanner, Field, Input, Select } from '../../components/ui'
+import { genderLabel, normalizeGender, type GenderCode } from './gender'
 import {
   currentAddresses, currentContacts, useCountries, useDepartments, useMunicipalities, usePatientMutations,
   type MedicalHistory, type Patient,
@@ -22,7 +23,7 @@ const run = async (fn: () => Promise<unknown>, onClose: () => void) => {
 export function DemographicsForm({ patient, onClose }: { patient: Patient; onClose: () => void }) {
   const { demographics } = usePatientMutations(patient.id!)
   const d = patient.demographics
-  const [gender, setGender] = useState(d?.gender ?? '')
+  const [gender, setGender] = useState<GenderCode | ''>(normalizeGender(d?.gender))
   const [ethnicity, setEthnicity] = useState(d?.ethnicity ?? '')
   const [educationLevel, setEducation] = useState(d?.educationLevel ?? '')
   const onSubmit = (e: FormEvent) => {
@@ -32,11 +33,9 @@ export function DemographicsForm({ patient, onClose }: { patient: Patient; onClo
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       <Field label="Género">
-        <Select value={gender} onChange={(e) => setGender(e.target.value)}>
+        <Select value={gender} onChange={(e) => setGender(e.target.value as GenderCode | '')}>
           <option value="">Sin especificar</option>
-          <option value="MALE">Masculino</option>
-          <option value="FEMALE">Femenino</option>
-          <option value="OTHER">Otro</option>
+          {Object.entries(genderLabel).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
         </Select>
       </Field>
       <Field label="Etnia"><Input maxLength={80} value={ethnicity} onChange={(e) => setEthnicity(e.target.value)} /></Field>

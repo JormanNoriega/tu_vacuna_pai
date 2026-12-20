@@ -15,7 +15,7 @@ export function FollowUpsTab({ institutionId }: { institutionId: string; canWrit
           <tr key={f.id}>
             <td className="whitespace-nowrap px-3 py-2">{formatDateTime(f.recordedAt)}</td>
             <td className="px-3 py-2">{resolutionKindLabel[f.kind] ?? f.kind}</td>
-            <td className="px-3 py-2">{f.vaccineName} · {f.lotNumber}</td>
+            <td className="px-3 py-2"><p>{f.vaccineName}</p><p className="font-mono text-xs text-muted">{f.lotNumber}</p></td>
             <td className="px-3 py-2 tabular-nums">{f.originalVials}</td>
             <td className="px-3 py-2 tabular-nums">{f.regularizedVials}</td>
             <td className="px-3 py-2 font-semibold tabular-nums">{f.pendingVials}</td>

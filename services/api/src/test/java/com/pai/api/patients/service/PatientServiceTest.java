@@ -292,7 +292,7 @@ class PatientServiceTest {
     ArgumentCaptor<PatientDemographicEntity> captor =
         ArgumentCaptor.forClass(PatientDemographicEntity.class);
     verify(demographics).save(captor.capture());
-    assertThat(captor.getValue().getGender()).isEqualTo("FEMALE");
+    assertThat(captor.getValue().getGender()).isEqualTo("FEMENINO");
     assertThat(captor.getValue().getEthnicity()).isEqualTo("Mestiza");
     verify(audit)
         .record(argThat(record -> record.actorId().equals(ACTOR_ID)

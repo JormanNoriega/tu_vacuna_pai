@@ -1,16 +1,26 @@
 import { useMemo, useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { Gauge, Syringe, UserCheck, Users } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { api, unwrap, type Schemas } from '../../api/client'
 import { Button } from '../../components/Button'
 import { PageHeader } from '../../components/PageHeader'
-import { Card, EmptyState, ErrorBanner, Select, Table } from '../../components/ui'
+import { StatTile } from '../../components/StatTile'
+import { Card, CardHeader, EmptyState, ErrorBanner, Select, Table } from '../../components/ui'
 import { formatDateTime } from '../../lib/dates'
-import { periodRange, periods, seriesLabel, type Granularity, type Period } from './periods'
+import { periodRange, periods, seriesLabel, seriesTitle, type Granularity, type Period } from './periods'
 
 type Dashboard = Schemas['StatisticsDashboard']
 const fmt = new Intl.NumberFormat('es-CO')
 const pct = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 1 })
+// Hex y no variables CSS: los atributos de presentación SVG (fill/stroke) no las resuelven.
+// Mismos valores que --color-series-* / --color-grid en index.css (validados para CVD y contraste).
+const chart = { series1: '#1757ac', series2: '#00a888', grid: '#e7e7e7', axis: '#c2c2c2', tick: '#545768', cursor: '#f7f9fd' }
+const series = [
+  { key: 'doses', name: 'Dosis', color: chart.series1 },
+  { key: 'uniquePatients', name: 'Pacientes únicos', color: chart.series2 },
+] as const
+const granularityNoun: Record<Granularity, string> = { day: 'día', week: 'semana', month: 'mes' }
 
 export function StatisticsPage() {
   const [period, setPeriod] = useState<Period>('Mes actual')
@@ -24,6 +34,11 @@ export function StatisticsPage() {
     placeholderData: keepPreviousData,
   })
   const data = query.data
+  const chartData = useMemo(
+    () => data?.doseSeries.map((p) => ({ ...p, short: seriesLabel(p.label, data.period.granularity), title: seriesTitle(p.label, data.period.granularity) })) ?? [],
+    [data],
+  )
+  const maxDoses = Math.max(1, ...(data?.vaccineDistribution.map((v) => v.doses) ?? []))
 
   return (
     <>
@@ -51,60 +66,102 @@ export function StatisticsPage() {
         <ErrorBanner message={`Estadísticas no disponibles: ${query.error.message}`} onRetry={() => void query.refetch()} />
       ) : (
         <div className="space-y-4" aria-busy={query.isPending}>
-          <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Kpi label="Dosis aplicadas" value={data?.kpis.dosesApplied} />
-            <Kpi label="Pacientes únicos" value={data?.kpis.uniquePatients} />
-            <Kpi label="Dosis por paciente" value={data?.kpis.dosesPerPatient} />
-            <Kpi label="Vacunadores con actividad" value={data?.kpis.activeVaccinators} />
+          <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <StatTile icon={Syringe} label="Dosis aplicadas" value={data?.kpis.dosesApplied} />
+            <StatTile icon={Users} label="Pacientes únicos" value={data?.kpis.uniquePatients} />
+            <StatTile icon={Gauge} label="Dosis por paciente" value={data?.kpis.dosesPerPatient} />
+            <StatTile icon={UserCheck} label="Vacunadores con actividad" value={data?.kpis.activeVaccinators} />
           </section>
 
           <Card>
-            <h2 className="font-semibold">Evolución de dosis aplicadas</h2>
-            <p className="mb-4 text-sm text-muted">Dosis registradas por período</p>
-            {data && data.doseSeries.length > 0 ? (
-              <div className="h-72">
-                <ResponsiveContainer>
-                  <BarChart data={data.doseSeries.map((p) => ({ ...p, short: seriesLabel(p.label, data.period.granularity) }))}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                    <XAxis dataKey="short" />
-                    <YAxis allowDecimals={false} />
-                    <Tooltip labelFormatter={(_, payload) => payload?.[0]?.payload?.label ?? ''} />
-                    <Bar dataKey="doses" name="Dosis" fill="var(--color-primary)" />
-                    <Bar dataKey="uniquePatients" name="Pacientes" fill="var(--color-secondary)" />
-                  </BarChart>
-                </ResponsiveContainer>
+            <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold">Evolución de dosis aplicadas</h2>
+                <p className="text-sm text-muted">Dosis y pacientes únicos por {granularityNoun[granularity]}</p>
               </div>
+              <ul className="flex gap-4 text-sm text-muted" aria-label="Leyenda">
+                {series.map((s) => (
+                  <li key={s.key} className="flex items-center gap-2">
+                    <span className="size-2.5 rounded-sm" style={{ background: s.color }} aria-hidden />
+                    {s.name}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            {data && data.doseSeries.length > 0 ? (
+              <>
+                <div className="h-72">
+                  <ResponsiveContainer>
+                    <BarChart data={chartData} barGap={2} barCategoryGap="20%" margin={{ top: 4, right: 4, bottom: 0, left: -12 }}>
+                      <CartesianGrid vertical={false} stroke={chart.grid} />
+                      <XAxis dataKey="short" tickLine={false} axisLine={{ stroke: chart.axis }} tick={{ fill: chart.tick, fontSize: 12 }} />
+                      <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fill: chart.tick, fontSize: 12 }} />
+                      <Tooltip cursor={{ fill: chart.cursor }} content={(p) => <SeriesTooltip active={p.active} payload={p.payload} />} />
+                      {series.map((s) => (
+                        <Bar key={s.key} dataKey={s.key} name={s.name} fill={s.color} maxBarSize={24} radius={[4, 4, 0, 0]} />
+                      ))}
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+                <details className="mt-3 text-sm">
+                  <summary className="cursor-pointer font-medium text-primary">Ver datos en tabla</summary>
+                  <div className="mt-2">
+                    <Table head={['Período', 'Dosis', 'Pacientes únicos']}>
+                      {data.doseSeries.map((p) => (
+                        <tr key={p.label}>
+                          <td className="px-3 py-2">{p.label}</td>
+                          <td className="px-3 py-2 tabular-nums">{fmt.format(p.doses)}</td>
+                          <td className="px-3 py-2 tabular-nums">{fmt.format(p.uniquePatients)}</td>
+                        </tr>
+                      ))}
+                    </Table>
+                  </div>
+                </details>
+              </>
             ) : (
-              <EmptyState>{query.isPending ? 'Cargando…' : 'Sin serie temporal en el período.'}</EmptyState>
+              <EmptyState>{query.isPending ? 'Cargando…' : 'Sin dosis registradas en el período.'}</EmptyState>
             )}
           </Card>
 
           <div className="grid gap-4 lg:grid-cols-2">
             <Card className="p-0">
-              <h2 className="px-4 pt-4 font-semibold">Distribución por biológico</h2>
-              <Table head={['Biológico', 'Dosis', '%']}>
-                {data?.vaccineDistribution.map((v) => (
-                  <tr key={v.code ?? v.name}>
-                    <td className="px-3 py-2">{v.name}</td>
-                    <td className="px-3 py-2 tabular-nums">{fmt.format(v.doses)}</td>
-                    <td className="px-3 py-2 tabular-nums">{pct.format(v.percentage)}%</td>
-                  </tr>
-                ))}
-              </Table>
-              {data && data.vaccineDistribution.length === 0 && <EmptyState>Sin distribución disponible.</EmptyState>}
+              <CardHeader title="Distribución por biológico" description="Dosis aplicadas en el período" />
+              {data && data.vaccineDistribution.length > 0 ? (
+                <ul className="space-y-4 px-5 py-5">
+                  {[...data.vaccineDistribution].sort((a, b) => b.doses - a.doses).map((v) => (
+                    <li key={v.code ?? v.name} title={`${v.name}: ${fmt.format(v.doses)} dosis (${pct.format(v.percentage)}%)`}>
+                      <div className="mb-1.5 flex items-baseline justify-between gap-3 text-[13px]">
+                        <span className="truncate font-semibold text-ink">{v.name}</span>
+                        <span className="shrink-0 font-mono text-xs text-muted">
+                          {fmt.format(v.doses)} · {pct.format(v.percentage)}%
+                        </span>
+                      </div>
+                      <div className="h-2 overflow-hidden rounded-full bg-canvas" aria-hidden>
+                        <div className="h-full rounded-full bg-series-1" style={{ width: `${Math.max(1, (v.doses / maxDoses) * 100)}%` }} />
+                      </div>
+                      <span className="sr-only">{fmt.format(v.doses)} dosis, {pct.format(v.percentage)}%</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <EmptyState>{query.isPending ? 'Cargando…' : 'Sin distribución disponible.'}</EmptyState>
+              )}
             </Card>
             <Card className="p-0">
-              <h2 className="px-4 pt-4 font-semibold">Productividad por vacunador</h2>
-              <Table head={['Vacunador', 'Dosis', 'Pacientes']}>
-                {data?.vaccinatorProductivity.map((v) => (
-                  <tr key={v.vaccinatorId}>
-                    <td className="px-3 py-2">{v.name}</td>
-                    <td className="px-3 py-2 tabular-nums">{fmt.format(v.doses)}</td>
-                    <td className="px-3 py-2 tabular-nums">{fmt.format(v.uniquePatients)}</td>
-                  </tr>
-                ))}
-              </Table>
-              {data && data.vaccinatorProductivity.length === 0 && <EmptyState>Sin actividad registrada.</EmptyState>}
+              <CardHeader title="Productividad por vacunador" description="Dosis y pacientes atendidos en el período" />
+              {data && data.vaccinatorProductivity.length > 0 ? (
+                <Table head={['Vacunador', 'Dosis', 'Pacientes']}>
+                  {data.vaccinatorProductivity.map((v) => (
+                    <tr key={v.vaccinatorId}>
+                      <td className="px-3 py-2.5 font-medium">{v.name}</td>
+                      <td className="px-3 py-2.5 tabular-nums">{fmt.format(v.doses)}</td>
+                      <td className="px-3 py-2.5 tabular-nums">{fmt.format(v.uniquePatients)}</td>
+                    </tr>
+                  ))}
+                </Table>
+              ) : (
+                <EmptyState>{query.isPending ? 'Cargando…' : 'Sin actividad registrada.'}</EmptyState>
+              )}
             </Card>
           </div>
           {data?.status.generatedAt && (
@@ -116,12 +173,20 @@ export function StatisticsPage() {
   )
 }
 
-/** `undefined` = sin consulta; nunca se pinta como cero. */
-function Kpi({ label, value }: { label: string; value: number | undefined }) {
+interface TooltipEntry { dataKey?: unknown; name?: unknown; value?: unknown; color?: string; payload?: unknown }
+
+function SeriesTooltip({ active, payload }: { active?: boolean; payload?: readonly TooltipEntry[] }) {
+  if (!active || !payload?.length) return null
+  const point = payload[0]?.payload as { title: string } | undefined
   return (
-    <div className="rounded-lg border border-line bg-surface p-4">
-      <p className="text-sm text-muted">{label}</p>
-      <p className="mt-1 text-2xl font-semibold tabular-nums">{value === undefined ? '—' : fmt.format(value)}</p>
+    <div className="rounded-lg border border-line bg-surface px-3 py-2 text-sm shadow-lg">
+      <p className="mb-1 font-medium">{point?.title}</p>
+      {payload.map((entry) => (
+        <p key={String(entry.dataKey)} className="flex items-center gap-2 text-muted">
+          <span className="size-2.5 rounded-sm" style={{ background: entry.color }} aria-hidden />
+          {String(entry.name)}: <span className="font-medium text-ink tabular-nums">{fmt.format(Number(entry.value))}</span>
+        </p>
+      ))}
     </div>
   )
 }

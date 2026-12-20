@@ -28,7 +28,7 @@ export function InstitutionsPage() {
           <Table head={['Código', 'Nombre', 'Ventana offline', 'Estado', '']}>
             {[...(institutions.data ?? [])].sort((a, b) => (a.name ?? '').localeCompare(b.name ?? '', 'es')).map((i) => (
               <tr key={i.id}>
-                <td className="px-3 py-2">{i.code}</td>
+                <td className="px-3 py-2 font-mono text-[13px]">{i.code}</td>
                 <td className="px-3 py-2 font-medium">{i.name}</td>
                 <td className="px-3 py-2 tabular-nums">{i.offlineWindowHours} h</td>
                 <td className="px-3 py-2"><StatusBadge status={i.status} /></td>

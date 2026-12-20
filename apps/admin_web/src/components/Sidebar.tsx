@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router-dom'
 import { LogOut, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import type { NavItem } from '../app/navigation'
+import { BrandMark } from './BrandMark'
 
 interface SidebarProps {
   items: NavItem[]
@@ -12,26 +13,44 @@ interface SidebarProps {
   onSignOut: () => void
 }
 
+function initials(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')).toUpperCase() || '?'
+}
+
+function groupItems(items: NavItem[]) {
+  const groups: { name: string; items: NavItem[] }[] = []
+  for (const item of items) {
+    const last = groups.at(-1)
+    if (last?.name === item.group) last.items.push(item)
+    else groups.push({ name: item.group, items: [item] })
+  }
+  return groups
+}
+
 export function Sidebar(props: SidebarProps) {
   const { items, collapsed, onToggle, userName, institutionName, roleName, onSignOut } = props
   return (
     <aside
       className={`flex shrink-0 flex-col border-r border-line bg-surface transition-[width] duration-200 ${
-        collapsed ? 'w-16' : 'w-64'
+        collapsed ? 'w-[4.5rem]' : 'w-64'
       }`}
       aria-label="Navegación principal"
     >
-      <div className="flex h-16 items-center gap-2 border-b border-line px-3">
+      <div className={`flex h-[72px] shrink-0 items-center gap-3 border-b border-line px-4 ${collapsed ? 'justify-center px-0' : ''}`}>
         {!collapsed && (
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-primary">Tu Vacuna PAI</p>
-            <p className="truncate text-xs text-muted">{institutionName}</p>
-          </div>
+          <>
+            <BrandMark />
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-display text-[15px] leading-5 font-bold text-ink">Tu Vacuna PAI</p>
+              <p className="truncate text-xs font-medium text-muted" title={institutionName}>{institutionName}</p>
+            </div>
+          </>
         )}
         <button
           type="button"
           onClick={onToggle}
-          className="rounded-md p-2 text-muted hover:bg-canvas"
+          className="rounded-lg p-2 text-muted transition-colors hover:bg-subtle hover:text-ink"
           aria-label={collapsed ? 'Expandir menú' : 'Contraer menú'}
           aria-expanded={!collapsed}
         >
@@ -39,50 +58,78 @@ export function Sidebar(props: SidebarProps) {
         </button>
       </div>
 
-      <nav className="flex-1 space-y-1 overflow-y-auto p-2">
-        {items.map(({ path, label, icon: Icon, migrated }) => (
-          <NavLink
-            key={path}
-            to={path}
-            end={path === '/'}
-            title={collapsed ? label : undefined}
-            className={({ isActive }) =>
-              `flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium ${
-                isActive ? 'bg-primary text-white' : 'text-ink hover:bg-canvas'
-              }`
-            }
-          >
-            <Icon size={20} aria-hidden className="shrink-0" />
+      <nav className="flex-1 overflow-y-auto px-3 py-4">
+        {groupItems(items).map((group, gi) => (
+          <div key={group.name} className={gi > 0 ? (collapsed ? 'mt-3 border-t border-line pt-3' : 'mt-5') : ''}>
             {!collapsed && (
-              <>
-                <span className="flex-1 truncate">{label}</span>
-                {!migrated && (
-                  <span className="rounded bg-canvas px-1.5 py-0.5 text-[10px] font-semibold text-muted">
-                    Flutter
-                  </span>
-                )}
-              </>
+              <p className="px-3 pb-1.5 text-[11px] font-bold tracking-[0.6px] text-muted uppercase">{group.name}</p>
             )}
-          </NavLink>
+            <div className="space-y-0.5">
+              {group.items.map(({ path, label, icon: Icon }) => (
+                <NavLink
+                  key={path}
+                  to={path}
+                  end={path === '/'}
+                  title={collapsed ? label : undefined}
+                  className={({ isActive }) =>
+                    `relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 ${
+                      collapsed ? 'justify-center' : ''
+                    } ${isActive ? 'bg-primary-soft font-semibold text-primary' : 'font-medium text-muted hover:bg-subtle hover:text-ink'}`
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      {/* Barra vertical pegada al borde del menú en la sección activa. */}
+                      {isActive && <span className="absolute inset-y-1.5 -left-3 w-1 rounded-r-full bg-primary" aria-hidden />}
+                      <Icon size={18} aria-hidden className="shrink-0" />
+                      {!collapsed && <span className="flex-1 truncate">{label}</span>}
+                    </>
+                  )}
+                </NavLink>
+              ))}
+            </div>
+          </div>
         ))}
       </nav>
 
-      <div className="border-t border-line p-2">
-        {!collapsed && (
-          <div className="px-3 py-2">
-            <p className="truncate text-sm font-medium">{userName}</p>
-            <p className="text-xs text-muted">{roleName}</p>
-          </div>
+      <div className="border-t border-line p-3">
+        <div className={`flex items-center gap-3 rounded-lg p-2 ${collapsed ? 'justify-center' : ''}`}>
+          <span
+            className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-white"
+            title={collapsed ? `${userName} · ${roleName}` : undefined}
+            aria-hidden
+          >
+            {initials(userName)}
+          </span>
+          {!collapsed && (
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-bold text-ink">{userName}</p>
+              <p className="truncate text-xs font-medium text-muted">{roleName}</p>
+            </div>
+          )}
+          {!collapsed && (
+            <button
+              type="button"
+              onClick={onSignOut}
+              className="rounded-lg p-2 text-muted transition-colors hover:bg-danger/10 hover:text-danger"
+              aria-label="Cerrar sesión"
+              title="Cerrar sesión"
+            >
+              <LogOut size={18} aria-hidden />
+            </button>
+          )}
+        </div>
+        {collapsed && (
+          <button
+            type="button"
+            onClick={onSignOut}
+            title="Cerrar sesión"
+            aria-label="Cerrar sesión"
+            className="mt-1 flex w-full justify-center rounded-lg p-2 text-muted transition-colors hover:bg-danger/10 hover:text-danger"
+          >
+            <LogOut size={18} aria-hidden />
+          </button>
         )}
-        <button
-          type="button"
-          onClick={onSignOut}
-          title={collapsed ? 'Cerrar sesión' : undefined}
-          className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-danger hover:bg-canvas"
-        >
-          <LogOut size={20} aria-hidden />
-          {!collapsed && 'Cerrar sesión'}
-        </button>
       </div>
     </aside>
   )

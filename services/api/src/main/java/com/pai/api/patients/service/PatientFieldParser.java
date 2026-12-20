@@ -39,17 +39,17 @@ public final class PatientFieldParser {
   }
 
   /**
-   * Normaliza y valida el genero demografico; {@code null} si viene vacio. El
-   * vocabulario vive en {@link PatientGender} (distinto del sexo del paciente).
+   * Normaliza y valida el genero demografico al codigo del catalogo de referencia
+   * {@code gender}; {@code null} si viene vacio. Acepta alias en ingles (ver
+   * {@link PatientGender}).
    */
   public static String normalizeGender(String raw) {
     if (Strings.blankToNull(raw) == null) {
       return null;
     }
-    return parse(
-            PatientGender.class,
-            raw,
-            "Genero invalido. Usa FEMALE, MALE, OTHER, TRANSGENDER o INDETERMINATE.")
+    return PatientGender.fromCode(raw)
+        .orElseThrow(() -> new IllegalArgumentException(
+            "Genero invalido. Usa MASCULINO, FEMENINO, TRANSGENERO o INDETERMINADO."))
         .name();
   }
 

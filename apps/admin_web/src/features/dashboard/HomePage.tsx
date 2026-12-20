@@ -1,16 +1,19 @@
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
+import { ArrowRight, CalendarCheck, Syringe, UserCheck, Users } from 'lucide-react'
+import { useLots } from '../inventory/api'
+import { summarizeLots, type LotAlertKind } from '../inventory/lotSummary'
 import { api, unwrap, type Schemas } from '../../api/client'
 import { useSignedIn } from '../../auth/SignedInContext'
 import { isSuperAdmin } from '../../auth/roles'
 import { Button } from '../../components/Button'
 import { PageHeader } from '../../components/PageHeader'
-import { Card, EmptyState, ErrorBanner, Table } from '../../components/ui'
-import { dayRangeToInstants, formatDateTime, toInputDate } from '../../lib/dates'
+import { StatTile } from '../../components/StatTile'
+import { Card, CardHeader, EmptyState, ErrorBanner, Pill, Table, type Tone } from '../../components/ui'
+import { dayRangeToInstants, formatDate, formatDateTime, toInputDate } from '../../lib/dates'
 import { useUsers } from '../users/api'
 
-const fmt = new Intl.NumberFormat('es-CO')
 
 export function HomePage() {
   const { me } = useSignedIn()
@@ -56,13 +59,13 @@ export function HomePage() {
         actions={<Button variant="secondary" onClick={refreshAll}>Actualizar</Button>}
       />
 
-      <section className="mb-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatTile label="Pacientes atendidos" hint="Acumulado" value={summary.data?.patientsAttended} failed={summary.isError} />
-        <StatTile label="Dosis aplicadas" hint="Acumulado" value={summary.data?.dosesApplied} failed={summary.isError} />
+      <section className="mb-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatTile icon={Users} label="Pacientes atendidos" hint="Acumulado" value={summary.data?.patientsAttended} failed={summary.isError} />
+        <StatTile icon={Syringe} label="Dosis aplicadas" hint="Acumulado" value={summary.data?.dosesApplied} failed={summary.isError} />
         {!superAdmin && (
           <>
-            <StatTile label="Dosis de hoy" hint="Según reportes del día" value={todayDoses.data?.dosesCount} failed={todayDoses.isError} />
-            <StatTile label="Vacunadores activos" hint="Estado en el directorio" value={activeVaccinators} failed={users.isError} />
+            <StatTile icon={CalendarCheck} label="Dosis de hoy" hint="Según reportes del día" value={todayDoses.data?.dosesCount} failed={todayDoses.isError} />
+            <StatTile icon={UserCheck} label="Vacunadores activos" hint="Estado en el directorio" value={activeVaccinators} failed={users.isError} />
           </>
         )}
       </section>
@@ -74,11 +77,16 @@ export function HomePage() {
       )}
 
       {!superAdmin && (
-        <Card className="p-0">
-          <div className="flex items-center justify-between px-4 pt-4">
-            <h2 className="font-semibold">Últimos registros</h2>
-            <Link to="/historial" className="text-sm font-medium text-primary hover:underline">Ver historial</Link>
-          </div>
+        <div className="grid items-start gap-4 xl:grid-cols-3">
+        <Card className="p-0 xl:col-span-2">
+          <CardHeader
+            title="Últimos registros"
+            actions={
+              <Link to="/historial" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+                Ver historial <ArrowRight size={14} aria-hidden />
+              </Link>
+            }
+          />
           {recent.isError ? (
             <div className="p-4"><ErrorBanner message="No se pudieron cargar los últimos registros." onRetry={() => void recent.refetch()} /></div>
           ) : (
@@ -86,9 +94,9 @@ export function HomePage() {
               <Table head={['Fecha', 'Paciente', 'Biológico']}>
                 {recent.data?.map((r) => (
                   <tr key={r.id}>
-                    <td className="whitespace-nowrap px-3 py-2">{formatDateTime(r.timestamp)}</td>
-                    <td className="px-3 py-2">{r.patientName}</td>
-                    <td className="px-3 py-2">{r.vaccineName ?? '—'}</td>
+                    <td className="whitespace-nowrap px-3 py-3">{formatDateTime(r.timestamp)}</td>
+                    <td className="px-3 py-3 font-semibold">{r.patientName}</td>
+                    <td className="px-3 py-3">{r.vaccineName ?? '—'}</td>
                   </tr>
                 ))}
               </Table>
@@ -97,20 +105,58 @@ export function HomePage() {
             </>
           )}
         </Card>
+        {institutionId && <InventoryAlerts institutionId={institutionId} />}
+        </div>
       )}
     </>
   )
 }
 
-/** `undefined` = cargando o sin dato; un fallo se muestra como "No disponible", nunca como cero. */
-function StatTile({ label, hint, value, failed }: { label: string; hint: string; value: number | undefined; failed?: boolean }) {
+const alertStyle: Record<LotAlertKind, { label: string; tone: Tone; text: (vials: number, date: string) => string }> = {
+  expired: { label: 'Vencido', tone: 'critical', text: (v, d) => `${v} frascos en depósito vencieron el ${d}.` },
+  expiring: { label: 'Por vencer', tone: 'warning', text: (v, d) => `${v} frascos vencen el ${d}. Priorizar su uso.` },
+  empty: { label: 'Sin existencias', tone: 'neutral', text: (_v, d) => `Lote vigente hasta el ${d} sin frascos en depósito.` },
+}
+
+/** Alertas de lotes del depósito; si el rol no puede consultar inventario, el panel no se muestra. */
+function InventoryAlerts({ institutionId }: { institutionId: string }) {
+  const lots = useLots(institutionId)
+  const today = toInputDate(new Date())
+  const alerts = useMemo(() => (lots.data ? summarizeLots(lots.data, today).alerts : []), [lots.data, today])
+  if (lots.isError) return null
   return (
-    <div className="rounded-lg border border-line bg-surface p-5">
-      <p className="text-sm text-muted">{label}</p>
-      <p className="mt-2 text-3xl font-semibold tabular-nums text-ink">
-        {failed ? <span className="text-base font-medium text-muted">No disponible</span> : value === undefined ? '—' : fmt.format(value)}
-      </p>
-      <p className="mt-1 text-xs text-muted">{hint}</p>
-    </div>
+    <Card className="p-0">
+      <CardHeader
+        title="Alertas de inventario"
+        actions={
+          <Link to="/inventario" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+            Ver todas <ArrowRight size={14} aria-hidden />
+          </Link>
+        }
+      />
+      {lots.isPending ? (
+        <EmptyState>Cargando…</EmptyState>
+      ) : alerts.length === 0 ? (
+        <EmptyState>Sin lotes vencidos, por vencer ni agotados.</EmptyState>
+      ) : (
+        <ul className="divide-y divide-line">
+          {alerts.slice(0, 5).map(({ lot, kind }) => {
+            const style = alertStyle[kind]
+            return (
+              <li key={lot.id} className="px-5 py-3">
+                <div className="flex items-start justify-between gap-3">
+                  <p className="text-sm font-semibold text-ink">{lot.vaccineName}</p>
+                  <Pill tone={style.tone}>{style.label}</Pill>
+                </div>
+                <p className="mt-0.5 font-mono text-xs text-muted">Lote {lot.lotNumber}</p>
+                <p className="mt-1 text-[13px] text-muted">{style.text(lot.availableVials, formatDate(lot.expiresOn))}</p>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {alerts.length > 5 && <p className="border-t border-line px-5 py-3 text-xs text-muted">{alerts.length - 5} alertas más en Inventario.</p>}
+    </Card>
   )
 }
+

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { Button } from '../../components/Button'
-import { Card, EmptyState, ErrorBanner, Field, Input, Select, StatusBadge, Table } from '../../components/ui'
+import { Card, CardHeader, EmptyState, ErrorBanner, Field, Input, Select, StatusBadge, Table } from '../../components/ui'
 import { formatDate, formatDateTime } from '../../lib/dates'
 import { fetchPatientRecord, useDocumentTypes } from './api'
 
@@ -55,7 +55,7 @@ export function ExpedienteTab() {
         <>
           <Card>
             <div className="flex items-start justify-between gap-4">
-            <h2 className="text-lg font-semibold">
+            <h2 className="text-lg font-bold">
               {[result.patient.firstName, result.patient.secondName, result.patient.lastName, result.patient.secondLastName].filter(Boolean).join(' ')}
             </h2>
             <Link to={`/pacientes/${result.patient.id}`} className="text-sm font-medium text-primary hover:underline">Abrir ficha integral</Link>
@@ -68,14 +68,14 @@ export function ExpedienteTab() {
             </dl>
           </Card>
           <Card className="p-0">
-            <h3 className="px-4 pt-4 font-semibold">Dosis registradas ({doses.length})</h3>
+            <CardHeader title={`Dosis registradas (${doses.length})`} />
             <Table head={['Fecha', 'Biológico', 'Dosis', 'Lote', 'Estado']}>
               {doses.map(({ attention, dose }) => (
                 <tr key={dose.id}>
                   <td className="whitespace-nowrap px-3 py-3">{formatDateTime(dose.applicationDate ?? attention.attentionDate)}</td>
                   <td className="px-3 py-3">{dose.vaccineNameSnapshot}</td>
                   <td className="px-3 py-3">{dose.doseLabelSnapshot ?? '—'}</td>
-                  <td className="px-3 py-3">{dose.lotNumber ?? '—'}</td>
+                  <td className="px-3 py-3 font-mono text-[13px]">{dose.lotNumber ?? '—'}</td>
                   <td className="px-3 py-3"><StatusBadge status={dose.status} /></td>
                 </tr>
               ))}

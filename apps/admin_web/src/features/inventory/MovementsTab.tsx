@@ -16,7 +16,7 @@ export function MovementsTab({ institutionId }: { institutionId: string }) {
             <td className="whitespace-nowrap px-3 py-2">{formatDateTime(m.occurredAt)}</td>
             <td className="px-3 py-2">{kindLabel[m.kind] ?? m.kind}</td>
             <td className="px-3 py-2">{m.vaccineName}</td>
-            <td className="px-3 py-2">{m.lotNumber}</td>
+            <td className="px-3 py-2 font-mono text-[13px]">{m.lotNumber}</td>
             <td className="px-3 py-2 tabular-nums">{m.vialCount}</td>
             <td className="px-3 py-2 text-muted">{m.note ?? '—'}</td>
           </tr>

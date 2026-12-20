@@ -6,7 +6,7 @@ import { hasPermission } from '../../auth/roles'
 import { Button } from '../../components/Button'
 import { Dialog } from '../../components/Dialog'
 import { PageHeader } from '../../components/PageHeader'
-import { Card, EmptyState, ErrorBanner, Field, Input, Select, StatusBadge, Table } from '../../components/ui'
+import { Card, CardHeader, EmptyState, ErrorBanner, Field, Input, Select, StatusBadge, Table } from '../../components/ui'
 import { useOperationId } from '../../components/useOperationId'
 import { formatDateTime } from '../../lib/dates'
 import { useConciliation, useCustodyWorkflow, useDepotRegularizations, useDifferenceResolutions, useInvPost } from './api'
@@ -36,7 +36,7 @@ export function DeliveryDetailPage() {
       <PageHeader
         title={c ? `Entrega · ${c.vaccineName} ${c.lotNumber}` : 'Entrega'}
         description={c ? `Custodio: ${nameOf(c.custodianId)} · ${assignmentStatusLabel[c.status] ?? c.status}` : undefined}
-        actions={<Link to="/entregas" className="text-sm font-medium text-primary hover:underline">← Volver a entregas</Link>}
+        actions={<Link to="/entregas" className="inline-flex h-10 items-center rounded-lg border border-line-strong bg-surface px-4 text-sm font-semibold text-ink transition-colors duration-100 hover:border-primary/40 hover:bg-primary-soft/60">← Volver a entregas</Link>}
       />
       {conciliation.isError ? (
         <ErrorBanner message={`No se pudo consultar la entrega: ${conciliation.error.message}`} onRetry={() => void conciliation.refetch()} />
@@ -45,9 +45,9 @@ export function DeliveryDetailPage() {
       ) : (
         <div className="space-y-4">
           <Card>
-            <h2 className="mb-1 font-semibold">Conciliación administrativa</h2>
+            <h2 className="mb-1 text-lg font-bold">Conciliación administrativa</h2>
             <p className="mb-4 text-xs text-muted">Estado registrado. No es saldo físico, disponibilidad sanitaria ni certificación de custodia.</p>
-            <dl className="grid gap-4 text-sm sm:grid-cols-3 lg:grid-cols-6">
+            <dl className="grid gap-3 text-sm sm:grid-cols-3 lg:grid-cols-5">
               <Num label="Despachados" v={c.dispatchedVials} />
               <Num label="Recibidos" v={c.receivedVials} />
               <Num label="Resueltos" v={c.resolvedVials} />
@@ -76,9 +76,9 @@ export function DeliveryDetailPage() {
 
 function Num({ label, v, strong }: { label: string; v: number; strong?: boolean }) {
   return (
-    <div>
-      <dt className="text-xs text-muted">{label}</dt>
-      <dd className={`tabular-nums ${strong ? 'text-xl font-semibold' : 'text-lg'}`}>{v}</dd>
+    <div className={`rounded-lg border px-3 py-2.5 ${strong && v > 0 ? 'border-warning/30 bg-warning-container/50' : 'border-line bg-subtle'}`}>
+      <dt className="text-xs font-semibold text-muted">{label}</dt>
+      <dd className={`mt-0.5 font-display text-xl font-bold tabular-nums ${strong && v > 0 ? 'text-warning' : 'text-ink'}`}>{v}</dd>
     </div>
   )
 }
@@ -86,10 +86,7 @@ function Num({ label, v, strong }: { label: string; v: number; strong?: boolean 
 function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
     <Card className="p-0">
-      <div className="flex items-center justify-between px-4 pt-4">
-        <h2 className="font-semibold">{title}</h2>
-        {action}
-      </div>
+      <CardHeader title={title} actions={action} />
       {children}
     </Card>
   )

@@ -3,11 +3,9 @@ import { createBrowserRouter } from 'react-router-dom'
 import { LoginPage } from '../auth/LoginPage'
 import { RequireAdmin } from '../auth/RequireAdmin'
 import { HomePage } from '../features/dashboard/HomePage'
-import { PendingMigrationPage } from '../features/PendingMigrationPage'
 import { FullScreenMessage } from '../components/FullScreenMessage'
 import { EmptyState } from '../components/ui'
 import { AppLayout } from './AppLayout'
-import { navItems } from './navigation'
 
 // Cada módulo se descarga solo al visitarlo (Recharts, formularios, etc.).
 const HistoryPage = lazy(() => import('../features/history/HistoryPage').then((m) => ({ default: m.HistoryPage })))
@@ -22,8 +20,8 @@ const GeographyPage = lazy(() => import('../features/geography/GeographyPage').t
 const PatientPage = lazy(() => import('../features/patients/PatientPage').then((m) => ({ default: m.PatientPage })))
 const StatisticsPage = lazy(() => import('../features/statistics/StatisticsPage').then((m) => ({ default: m.StatisticsPage })))
 
-/** Páginas ya migradas a React, por ruta. */
-const migratedPages: Record<string, ReactNode> = {
+/** Página de cada sección del menú, por ruta. */
+const sectionPages: Record<string, ReactNode> = {
   '/historial': <HistoryPage />,
   '/personal': <UsersPage />,
   '/estadisticas': <StatisticsPage />,
@@ -34,9 +32,6 @@ const migratedPages: Record<string, ReactNode> = {
   '/entregas': <DeliveriesPage />,
   '/geografia': <GeographyPage />,
 }
-
-const sections = [...new Map([...navItems(true), ...navItems(false, true)].map((i) => [i.path, i])).values()]
-  .filter((item) => item.path !== '/')
 
 const page = (node: ReactNode) => <Suspense fallback={<EmptyState>Cargando…</EmptyState>}>{node}</Suspense>
 
@@ -51,10 +46,7 @@ export const router = createBrowserRouter([
     ),
     children: [
       { index: true, element: <HomePage /> },
-      ...sections.map((item) => ({
-        path: item.path.slice(1),
-        element: page(migratedPages[item.path] ?? <PendingMigrationPage title={item.label} />),
-      })),
+      ...Object.entries(sectionPages).map(([path, node]) => ({ path: path.slice(1), element: page(node) })),
       { path: 'pacientes/:patientId', element: page(<PatientPage />) },
       { path: 'entregas/:assignmentId', element: page(<DeliveryDetailPage />) },
       { path: '*', element: <FullScreenMessage title="Página no encontrada" /> },
