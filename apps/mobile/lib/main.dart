@@ -154,6 +154,7 @@ Future<void> main() async {
     listReferenceCatalogs: ListReferenceCatalogs(catalogRepository),
     listInsurers: ListInsurers(catalogRepository),
     createAttention: CreateAttention(attentionsRepository),
+    registerAttention: RegisterAttention(attentionsRepository),
     updateAttention: UpdateAttention(attentionsRepository),
     registerDose: RegisterDose(attentionsRepository),
     completeAttention: CompleteAttention(attentionsRepository),

@@ -1,11 +1,22 @@
 import '../../../core/network/api_client.dart';
 import '../domain/entities/attention.dart';
 import '../domain/repositories/attentions_repository.dart';
+import '../domain/repositories/attention_registration_repository.dart';
 
-class AttentionsRepositoryImpl implements AttentionsRepository {
+class AttentionsRepositoryImpl
+    implements AttentionsRepository, AttentionRegistrationRepository {
   AttentionsRepositoryImpl(this._apiClient);
 
   final ApiClient _apiClient;
+
+  @override
+  Future<Attention> registerAttention(
+    String accessToken,
+    String attentionId,
+    Map<String, dynamic> payload,
+  ) async => Attention.fromJson(
+    await _apiClient.registerAttention(accessToken, attentionId, payload),
+  );
 
   @override
   Future<Attention> createAttention(

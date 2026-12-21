@@ -31,7 +31,8 @@ class SyncOutcome {
   final bool sessionRequired;
   final String? error;
 
-  bool get isSuccess => !skipped && !offline && !sessionRequired && error == null;
+  bool get isSuccess =>
+      !skipped && !offline && !sessionRequired && error == null;
 }
 
 /// Politica de reintentos (backoff exponencial) del outbox.
@@ -292,6 +293,13 @@ class SyncEngine extends ChangeNotifier {
       }
     }
     switch (operation.commandType) {
+      case SyncCommandType.registerAttention:
+        await _db.updateAttentionSyncState(operation.aggregateId, state.value);
+        for (final dose in await _db.appliedDosesLocalByAttention(
+          operation.aggregateId,
+        )) {
+          await _db.updateDoseSyncState(dose.id, state.value);
+        }
       case SyncCommandType.createPatient:
         await _db.updatePatientSyncState(operation.aggregateId, state.value);
       case SyncCommandType.createAttention:
@@ -329,7 +337,9 @@ class SyncEngine extends ChangeNotifier {
         // El eco de nuestras escrituras no debe restaurar un DRAFT sobre un
         // cierre local ni borrar cambios que todavia esperan confirmacion.
         final own = await outbox.byOperationId(operation.operationId);
-        if (own == null) {
+        if (own == null ||
+            (operation.commandType == SyncCommandType.registerAttention &&
+                own.status == SyncOutboxStatus.completed)) {
           final pending = await outbox.unresolvedEntries();
           if (pending.any(
             (e) => e.operation.aggregateId == operation.aggregateId,
@@ -364,6 +374,55 @@ class SyncEngine extends ChangeNotifier {
     final payload = operation.payload;
 
     switch (operation.commandType) {
+      case SyncCommandType.registerAttention:
+        // El pull entrega la respuesta clínica del servidor, no los textos
+        // sugeridos por el cliente. Incluye autor y snapshots definitivos.
+        await _db.upsertAttentionLocal(
+          AttentionsLocalCompanion.insert(
+            id: operation.aggregateId,
+            institutionId: institutionId,
+            patientId: _str(payload['patientId']),
+            vaccinatorId: Value(_nullable(payload['professionalId'])),
+            status: _str(payload['status']),
+            attentionDate: Value(_epoch(payload['attentionDate'])),
+            completedAt: Value(_epoch(payload['updatedAt'])),
+            observations: Value(_nullable(payload['observations'])),
+            latitude: Value((payload['latitude'] as num?)?.toDouble()),
+            longitude: Value((payload['longitude'] as num?)?.toDouble()),
+            details: Value(jsonEncode(payload)),
+            version: (payload['version'] as num?)?.toInt() ?? 0,
+            syncState: SyncAggregateState.synced.value,
+            updatedAt: _epoch(payload['updatedAt']) ?? _epochNow(),
+          ),
+        );
+        for (final raw in payload['doses'] as List<dynamic>) {
+          final dose = raw as Map<String, dynamic>;
+          final id = _str(dose['id']);
+          final existing = await _db.appliedDoseLocalById(id);
+          await _db.upsertAppliedDoseLocal(
+            AppliedDosesLocalCompanion.insert(
+              id: id,
+              attentionId: operation.aggregateId,
+              vaccineId: Value(_nullable(dose['vaccineId'])),
+              status: _str(dose['status']),
+              appliedAt: _epoch(dose['applicationDate']) ?? _epochNow(),
+              administeredBy: Value(_nullable(payload['professionalId'])),
+              lot: Value(_nullable(dose['lotNumber'])),
+              vaccineNameSnapshot: _str(dose['vaccineNameSnapshot']),
+              doseLabelSnapshot: Value(_nullable(dose['doseLabelSnapshot'])),
+              catalogVersion: Value((dose['catalogVersion'] as num?)?.toInt()),
+              details: Value(
+                jsonEncode({
+                  if (existing != null)
+                    ...jsonDecode(existing.details) as Map<String, dynamic>,
+                  ...dose,
+                }),
+              ),
+              syncState: SyncAggregateState.synced.value,
+              updatedAt: _epochNow(),
+            ),
+          );
+        }
       case SyncCommandType.createPatient:
         final demographics = payload['demographics'];
         final contacts = (payload['contacts'] as List<dynamic>?) ?? const [];

@@ -2,7 +2,7 @@ package com.pai.api.attentions.entity;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.pai.api.attentions.state.CancelledState;
+import com.pai.api.attentions.state.AttentionState;
 import java.time.Instant;
 import java.util.UUID;
 import org.hibernate.cfg.Configuration;
@@ -43,7 +43,7 @@ class AttentionStatePersistenceTest {
                 "select count(distinct a.patientId) from AttentionEntity a "
                     + "where a.institutionId = :institution and a.status <> :excluded", Long.class)
             .setParameter("institution", institution)
-            .setParameter("excluded", CancelledState.INSTANCE)
+            .setParameter("excluded", AttentionState.CANCELLED)
             .getSingleResult()).isEqualTo(1L);
         assertThat(session.createQuery(
                 "select a from AttentionEntity a where a.institutionId = :institution "
@@ -51,7 +51,7 @@ class AttentionStatePersistenceTest {
                     + "order by a.attentionDate desc, a.createdAt desc", AttentionEntity.class)
             .setParameter("institution", institution)
             .setParameter("professional", professional)
-            .setParameter("excluded", CancelledState.INSTANCE)
+            .setParameter("excluded", AttentionState.CANCELLED)
             .getResultList()).extracting(AttentionEntity::getId).containsExactly(activeId);
         assertThat(session.createNativeQuery(
                 "select status from app.attentions where id = :id", String.class)

@@ -172,12 +172,13 @@ class ApiClient {
     required DateTime from,
     required DateTime to,
   }) async {
-    final uri = Uri.parse('$baseUrl/reports/registro-diario/vaccinators').replace(
-      queryParameters: {
-        'from': from.toUtc().toIso8601String(),
-        'to': to.toUtc().toIso8601String(),
-      },
-    );
+    final uri = Uri.parse('$baseUrl/reports/registro-diario/vaccinators')
+        .replace(
+          queryParameters: {
+            'from': from.toUtc().toIso8601String(),
+            'to': to.toUtc().toIso8601String(),
+          },
+        );
     return _decodeList(
       await _send(_http.get(uri, headers: _jsonHeaders(accessToken))),
       fallback: 'No se pudieron consultar los vacunadores.',
@@ -793,6 +794,21 @@ class ApiClient {
   );
 
   // ---------- Atenciones y dosis ----------
+  Future<Map<String, dynamic>> registerAttention(
+    String token,
+    String attentionId,
+    Map<String, dynamic> body,
+  ) async => _decodeObject(
+    await _send(
+      _http.post(
+        Uri.parse('$baseUrl/attentions/$attentionId/registration'),
+        headers: _jsonHeaders(token, idempotencyKey: attentionId),
+        body: jsonEncode(body),
+      ),
+    ),
+    fallback: 'Error al registrar la atención completa.',
+  );
+
   Future<Map<String, dynamic>> createAttention(
     String token,
     Map<String, dynamic> body, {

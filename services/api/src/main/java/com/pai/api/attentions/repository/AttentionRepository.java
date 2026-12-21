@@ -68,29 +68,29 @@ public interface AttentionRepository extends JpaRepository<AttentionEntity, UUID
   long maxConsecutive(@Param("institutionId") UUID institutionId);
 
   /**
-   * Pacientes distintos con al menos una atencion no anulada en la institucion.
+    * Pacientes distintos con al menos una atencion en el estado indicado.
    * Alimenta la metrica institucional del home (acumulado historico).
    */
   @Query("""
       SELECT COUNT(DISTINCT a.patientId) FROM AttentionEntity a
-      WHERE a.institutionId = :institutionId AND a.status <> :excluded
+       WHERE a.institutionId = :institutionId AND a.status = :status
       """)
   long countDistinctPatientsByInstitutionId(
       @Param("institutionId") UUID institutionId,
-      @Param("excluded") AttentionState excluded);
+      @Param("status") AttentionState status);
 
   /**
-   * Pacientes distintos con al menos una atencion no anulada atendidos por un profesional especifico.
+    * Pacientes distintos con una atencion en el estado indicado, por profesional.
    * Alimenta la metrica personal del home para enfermeras/vacunadoras.
    */
   @Query("""
       SELECT COUNT(DISTINCT a.patientId) FROM AttentionEntity a
-      WHERE a.institutionId = :institutionId AND a.professionalId = :professionalId AND a.status <> :excluded
+       WHERE a.institutionId = :institutionId AND a.professionalId = :professionalId AND a.status = :status
       """)
   long countDistinctPatientsByInstitutionIdAndProfessionalId(
       @Param("institutionId") UUID institutionId,
       @Param("professionalId") UUID professionalId,
-      @Param("excluded") AttentionState excluded);
+      @Param("status") AttentionState status);
 
   /**
    * Ultimas 5 atenciones no anuladas de la institucion para la seccion de ultimos registros del home.
@@ -108,6 +108,6 @@ public interface AttentionRepository extends JpaRepository<AttentionEntity, UUID
    * Ultimas 5 atenciones no anuladas realizadas por el profesional ordenadas por fecha de atencion y creacion.
    */
   List<AttentionEntity>
-      findTop5ByInstitutionIdAndProfessionalIdAndStatusNotOrderByAttentionDateDescCreatedAtDesc(
-          UUID institutionId, UUID professionalId, AttentionState excluded);
+       findTop5ByInstitutionIdAndProfessionalIdAndStatusOrderByAttentionDateDescCreatedAtDesc(
+           UUID institutionId, UUID professionalId, AttentionState status);
 }

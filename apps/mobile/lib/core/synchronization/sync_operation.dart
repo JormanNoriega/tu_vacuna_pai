@@ -5,6 +5,7 @@ import 'sync_status.dart';
 /// La Fase 1 (motor offline) cubre la cadena MVP; los comandos restantes del
 /// contrato se agregaran aqui sin cambiar el transporte.
 enum SyncCommandType {
+  registerAttention('REGISTER_ATTENTION', 'attention'),
   createPatient('CREATE_PATIENT', 'patient'),
   createAttention('CREATE_ATTENTION', 'attention'),
   updateAttention('UPDATE_ATTENTION', 'attention'),

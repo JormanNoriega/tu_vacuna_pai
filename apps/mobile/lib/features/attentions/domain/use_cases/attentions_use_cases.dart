@@ -2,6 +2,26 @@ import '../../../../core/auth/offline_access.dart';
 import '../../../../core/auth/offline_policy.dart';
 import '../entities/attention.dart';
 import '../repositories/attentions_repository.dart';
+import '../repositories/attention_registration_repository.dart';
+
+class RegisterAttention {
+  const RegisterAttention(this._repository);
+  final AttentionRegistrationRepository _repository;
+
+  Future<Attention> call(
+    String token,
+    String attentionId,
+    Map<String, dynamic> payload, {
+    required OfflineAccess offline,
+  }) {
+    const OfflinePolicy().ensureWritable(
+      status: offline.status,
+      permissions: offline.permissions,
+      operation: OperationPermission.createAttention,
+    );
+    return _repository.registerAttention(token, attentionId, payload);
+  }
+}
 
 class CreateAttention {
   const CreateAttention(

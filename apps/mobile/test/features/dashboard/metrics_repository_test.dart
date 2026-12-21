@@ -30,7 +30,7 @@ void main() {
         id: 'att-1',
         institutionId: 'inst-1',
         patientId: 'pat-1',
-        status: 'DRAFT',
+        status: 'COMPLETED',
         version: 0,
         syncState: 'PENDING_SYNC',
         updatedAt: 0,
@@ -40,6 +40,30 @@ void main() {
       AppliedDosesLocalCompanion.insert(
         id: 'dose-1',
         attentionId: 'att-1',
+        status: 'REGISTERED',
+        appliedAt: 0,
+        vaccineNameSnapshot: 'Influenza',
+        syncState: 'PENDING_SYNC',
+        updatedAt: 0,
+      ),
+    );
+
+    // Un registro antiguo sin finalizar no cuenta, ni él ni sus dosis.
+    await db.upsertAttentionLocal(
+      AttentionsLocalCompanion.insert(
+        id: 'att-draft',
+        institutionId: 'inst-1',
+        patientId: 'pat-2',
+        status: 'DRAFT',
+        version: 0,
+        syncState: 'PENDING_SYNC',
+        updatedAt: 0,
+      ),
+    );
+    await db.upsertAppliedDoseLocal(
+      AppliedDosesLocalCompanion.insert(
+        id: 'dose-draft',
+        attentionId: 'att-draft',
         status: 'REGISTERED',
         appliedAt: 0,
         vaccineNameSnapshot: 'Influenza',
@@ -92,7 +116,7 @@ void main() {
           institutionId: 'inst-1',
           patientId: 'pat-1',
           vaccinatorId: const Value('vac-a'),
-          status: 'DRAFT',
+          status: 'COMPLETED',
           version: 0,
           syncState: 'PENDING_SYNC',
           updatedAt: 0,
@@ -117,7 +141,7 @@ void main() {
           institutionId: 'inst-1',
           patientId: 'pat-2',
           vaccinatorId: const Value('vac-b'),
-          status: 'DRAFT',
+          status: 'COMPLETED',
           version: 0,
           syncState: 'PENDING_SYNC',
           updatedAt: 0,

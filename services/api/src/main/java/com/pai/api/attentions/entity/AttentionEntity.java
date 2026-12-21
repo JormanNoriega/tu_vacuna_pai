@@ -4,7 +4,6 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import com.pai.api.attentions.exception.InvalidClinicalStateException;
 import com.pai.api.attentions.state.AttentionState;
-import com.pai.api.attentions.state.DraftState;
 import jakarta.persistence.Convert;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
@@ -91,7 +90,7 @@ public class AttentionEntity {
     this.attentionDate = attentionDate;
     this.consecutive = consecutive;
     this.clientOperationId = clientOperationId;
-    this.status = DraftState.INSTANCE;
+    this.status = AttentionState.DRAFT;
     this.createdAt = now;
     this.updatedAt = now;
   }

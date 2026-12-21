@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tu_vacuna_pai/core/auth/offline_access.dart';
 import 'package:tu_vacuna_pai/features/attentions/domain/entities/attention.dart';
 import 'package:tu_vacuna_pai/features/attentions/domain/repositories/attentions_repository.dart';
+import 'package:tu_vacuna_pai/features/attentions/domain/repositories/attention_registration_repository.dart';
 import 'package:tu_vacuna_pai/features/attentions/domain/use_cases/attentions_use_cases.dart';
 import 'package:tu_vacuna_pai/features/attentions/presentation/attention_controller.dart';
 import 'package:tu_vacuna_pai/features/attentions/presentation/pages/nueva_atencion_page.dart';
@@ -103,6 +104,7 @@ void main() {
       listReferenceCatalogs: ListReferenceCatalogs(catalogRepo),
       listInsurers: ListInsurers(catalogRepo),
       createAttention: CreateAttention(attentionsRepo),
+      registerAttention: RegisterAttention(attentionsRepo),
       updateAttention: UpdateAttention(attentionsRepo),
       registerDose: RegisterDose(attentionsRepo),
       completeAttention: CompleteAttention(attentionsRepo),
@@ -374,6 +376,8 @@ void main() {
 
         // Debe haber invocado onFinished y notificado cambio de estado submitting
         expect(finishedCalled, isTrue);
+        expect(attentionsRepo.registrations, 1);
+        expect(attentionsRepo.partialCreations, 0);
         expect(submittingEvents, contains(true));
         expect(submittingEvents.last, isFalse);
         expect(remoteChecks, 0);
@@ -620,7 +624,29 @@ class _FakePatientsRepository implements PatientsRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _FakeAttentionsRepository implements AttentionsRepository {
+class _FakeAttentionsRepository
+    implements AttentionsRepository, AttentionRegistrationRepository {
+  int registrations = 0;
+  int partialCreations = 0;
+
+  @override
+  Future<Attention> registerAttention(
+    String token,
+    String id,
+    Map<String, dynamic> payload,
+  ) async {
+    registrations++;
+    expect(payload['doses'], isNotEmpty);
+    return Attention(
+      id: id,
+      patientId: (payload['attention'] as Map)['patientId'] as String,
+      professionalId: 'pro-1',
+      status: 'COMPLETED',
+      version: 1,
+      doses: const [],
+    );
+  }
+
   @override
   Future<Attention> createAttention(
     String accessToken, {
@@ -633,14 +659,17 @@ class _FakeAttentionsRepository implements AttentionsRepository {
     bool? paiwebRegistered,
     String? paiwebNotRegisteredReason,
     String? operationId,
-  }) async => Attention(
-    id: 'att-1',
-    patientId: patientId,
-    professionalId: 'pro-1',
-    status: 'IN_PROGRESS',
-    version: 1,
-    doses: const [],
-  );
+  }) async {
+    partialCreations++;
+    return Attention(
+      id: 'att-1',
+      patientId: patientId,
+      professionalId: 'pro-1',
+      status: 'IN_PROGRESS',
+      version: 1,
+      doses: const [],
+    );
+  }
 
   @override
   Future<Attention> updateAttention(

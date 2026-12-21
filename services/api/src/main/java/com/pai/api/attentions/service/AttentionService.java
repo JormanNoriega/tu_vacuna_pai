@@ -124,6 +124,9 @@ public class AttentionService {
           AuthorizedUser actor = identity.resolve(actorId);
           UUID institutionId = institution(actor);
           requirePatientScoped(institutionId, request.patientId());
+          if (attentionId != null && attentions.existsById(attentionId)) {
+            throw new InvalidClinicalStateException("El identificador de atencion ya existe.");
+          }
           Instant now = Instant.now();
           Instant attentionDate = request.attentionDate() != null ? request.attentionDate() : now;
           long consecutive = attentions.maxConsecutive(institutionId) + 1;
@@ -219,14 +222,23 @@ public class AttentionService {
         AttentionResponse.class,
         () -> auditContext(actorId, AuditAction.ATTENTION_COMPLETED, AuditResourceType.ATTENTION),
         Map::of,
-        () -> {
-          AuthorizedUser actor = identity.resolve(actorId);
-          AttentionEntity attention = requireScoped(actor, attentionId);
-          requireEditable(attention);
-          attention.complete(Instant.now());
-          attentions.save(attention);
-          return new IdempotencyCoordinator.WriteResult<>(attention.getId(), response(attention));
-        });
+        () -> new IdempotencyCoordinator.WriteResult<>(
+            attentionId, finishRegistration(actorId, attentionId)));
+  }
+
+  /** El coordinador del comando envolvente registra una única auditoría de cierre. */
+  @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+  AttentionResponse finishRegistration(UUID actorId, UUID attentionId) {
+    AuthorizedUser actor = identity.resolve(actorId);
+    AttentionEntity attention = requireScoped(actor, attentionId);
+    requireEditable(attention);
+    if (doses.findByAttentionIdOrderByCreatedAtAsc(attentionId).stream()
+        .noneMatch(dose -> dose.getStatus() == AppliedDoseEntity.Status.REGISTERED)) {
+      throw new InvalidClinicalStateException("La atencion requiere al menos una dosis vigente.");
+    }
+    attention.complete(Instant.now());
+    attentions.save(attention);
+    return response(attention);
   }
 
   @Transactional
@@ -276,6 +288,9 @@ public class AttentionService {
           if (!attention.acceptsDoses()) {
             throw new InvalidClinicalStateException(
                 "No se pueden registrar dosis en una atencion completada o anulada.");
+          }
+          if (doseId != null && doses.existsById(doseId)) {
+            throw new InvalidClinicalStateException("El identificador de dosis ya existe.");
           }
           UUID institutionId = attention.getInstitutionId();
 

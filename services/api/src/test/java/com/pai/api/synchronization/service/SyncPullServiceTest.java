@@ -104,6 +104,23 @@ class SyncPullServiceTest {
   }
 
   @Test
+  void completeRegistrationPullsCanonicalResponseInsteadOfClientCommand() {
+    var row = row(1, Instant.parse("2026-12-20T12:00:00Z"), UUID.randomUUID());
+    when(row.getCommandType()).thenReturn("REGISTER_ATTENTION");
+    when(row.getPayload()).thenReturn("{\"attentionId\":\"id\",\"registration\":{\"doses\":[]}}");
+    when(row.getResponsePayload()).thenReturn(
+        "{\"status\":\"COMPLETED\",\"professionalId\":\"author\",\"doses\":[{\"vaccineNameSnapshot\":\"BCG\"}]}");
+    when(identity.resolve(ACTOR_ID)).thenReturn(actor());
+    when(repository.findByInstitutionIdAndSyncSequenceGreaterThanOrderBySyncSequenceAsc(
+        eq(INSTITUTION_ID), eq(0L), any(Pageable.class))).thenReturn(List.of(row));
+    var response = service.pull(ACTOR_ID, null, null);
+    assertThat(response.operations().getFirst().payload())
+        .containsEntry("status", "COMPLETED")
+        .containsEntry("professionalId", "author")
+        .doesNotContainKey("registration");
+  }
+
+  @Test
   void pull_starts_from_zero_when_cursor_absent() {
     when(identity.resolve(ACTOR_ID)).thenReturn(actor());
     when(repository.findByInstitutionIdAndSyncSequenceGreaterThanOrderBySyncSequenceAsc(

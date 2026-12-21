@@ -885,7 +885,7 @@ class AppDatabase extends _$AppDatabase {
 
   // ---------- Metricas locales (respaldo offline del home) ----------
 
-  /// Pacientes distintos con al menos una atencion no anulada en la institucion.
+  /// Pacientes distintos con al menos una atención completada en la institución.
   /// Si se proporciona [vaccinatorId], filtra exclusivamente las atenciones
   /// realizadas por ese profesional (metrica personal del home para vacunadoras).
   Future<int> countDistinctPatientsLocal(
@@ -895,7 +895,7 @@ class AppDatabase extends _$AppDatabase {
     final count = attentionsLocal.patientId.count(distinct: true);
     var predicate =
         attentionsLocal.institutionId.equals(institutionId) &
-        attentionsLocal.status.equals('CANCELLED').not();
+        attentionsLocal.status.equals('COMPLETED');
     if (vaccinatorId != null && vaccinatorId.isNotEmpty) {
       predicate = predicate & attentionsLocal.vaccinatorId.equals(vaccinatorId);
     }
@@ -916,6 +916,7 @@ class AppDatabase extends _$AppDatabase {
     final count = appliedDosesLocal.id.count();
     var predicate =
         attentionsLocal.institutionId.equals(institutionId) &
+        attentionsLocal.status.equals('COMPLETED') &
         appliedDosesLocal.status.equals('CANCELLED').not();
     if (vaccinatorId != null && vaccinatorId.isNotEmpty) {
       predicate = predicate & attentionsLocal.vaccinatorId.equals(vaccinatorId);

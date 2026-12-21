@@ -2,6 +2,7 @@ package com.pai.api.attentions.service;
 
 import com.pai.api.attentions.entity.AppliedDoseEntity;
 import com.pai.api.attentions.entity.AttentionEntity;
+import com.pai.api.attentions.state.AttentionState;
 import com.pai.api.attentions.repository.AppliedDoseRepository;
 import com.pai.api.attentions.repository.AttentionRepository;
 import com.pai.api.reports.domain.RegistroDiarioDoseData;
@@ -57,7 +58,7 @@ public class RegistroDiarioQueryService implements RegistroDiarioQuery {
         continue;
       }
       AttentionEntity attention = attentionById.get(dose.getAttentionId());
-      if (attention == null) {
+      if (attention == null || attention.getStatus() != AttentionState.COMPLETED) {
         continue;
       }
       rows.add(

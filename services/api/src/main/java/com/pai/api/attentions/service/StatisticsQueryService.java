@@ -4,7 +4,7 @@ import com.pai.api.attentions.entity.AppliedDoseEntity;
 import com.pai.api.attentions.entity.AttentionEntity;
 import com.pai.api.attentions.repository.AppliedDoseRepository;
 import com.pai.api.attentions.repository.AttentionRepository;
-import com.pai.api.attentions.state.CancelledState;
+import com.pai.api.attentions.state.AttentionState;
 import com.pai.api.identity.entity.UserEntity;
 import com.pai.api.identity.repository.UserRepository;
 import com.pai.api.reports.dto.StatisticsDashboardResponse;
@@ -58,7 +58,7 @@ public class StatisticsQueryService implements StatisticsQuery {
     List<AttentionEntity> attentionRows = attentions
         .findByInstitutionIdAndAttentionDateBetweenOrderByAttentionDateAsc(institutionId, from, to)
         .stream()
-        .filter(attention -> !(attention.getStatus() instanceof CancelledState))
+        .filter(attention -> attention.getStatus() == AttentionState.COMPLETED)
         .toList();
 
     Set<UUID> attentionIds = attentionRows.stream().map(AttentionEntity::getId).collect(java.util.stream.Collectors.toSet());

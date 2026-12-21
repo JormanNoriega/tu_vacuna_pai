@@ -296,6 +296,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/attentions/{id}/registration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Registrar una atención completa con todas sus dosis
+         * @description Equivale a REGISTER_ATTENTION. Atención, dosis, efectos logísticos,
+         *     auditoría e idempotencia se confirman en una transacción.
+         *     El UUID de atención se genera en el cliente. Reintentar exige el mismo
+         *     Idempotency-Key y contenido. La respuesta siempre está COMPLETED.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RegisterAttentionRequest"];
+                };
+            };
+            responses: {
+                /** @description Atención completa, o respuesta original de un reintento */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Attention"];
+                    };
+                };
+                /** @description Datos inválidos, dosis vacías o identificadores repetidos */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                /** @description Identificador o estado clínico incompatible */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/attentions": {
         parameters: {
             query?: never;
@@ -329,7 +395,10 @@ export interface paths {
             };
         };
         put?: never;
-        /** Crear atención (transporta CREATE_ATTENTION) */
+        /**
+         * Crear atención (transporta CREATE_ATTENTION)
+         * @deprecated
+         */
         post: {
             parameters: {
                 query?: never;
@@ -6598,6 +6667,14 @@ export interface components {
             authorizeEmail?: boolean;
             status?: string;
         };
+        RegisterAttentionRequest: {
+            attention: components["schemas"]["CreateAttentionRequest"];
+            doses: {
+                /** Format: uuid */
+                id: string;
+                data: components["schemas"]["RegisterDoseRequest"];
+            }[];
+        };
         CreateAttentionRequest: {
             /** Format: uuid */
             patientId: string;
@@ -6607,6 +6684,10 @@ export interface components {
             completeScheme?: boolean | null;
             paiwebRegistered?: boolean | null;
             paiwebNotRegisteredReason?: string | null;
+            /** Format: double */
+            latitude?: number | null;
+            /** Format: double */
+            longitude?: number | null;
         };
         UpdateAttentionRequest: {
             /** Format: date-time */
@@ -6622,7 +6703,10 @@ export interface components {
             operationId: string;
             reason: string;
         };
-        /** @enum {string} */
+        /**
+         * @description Nuevas confirmaciones usan COMPLETED. DRAFT e IN_PROGRESS se leen solo por compatibilidad con registros antiguos.
+         * @enum {string}
+         */
         AttentionStatus: "DRAFT" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
         /** @description Espejo de AttentionResponse (Java). */
         Attention: {
@@ -8011,7 +8095,7 @@ export interface components {
             /** Format: uuid */
             operationId: string;
             /** @enum {string} */
-            commandType: "CREATE_PATIENT" | "UPDATE_PATIENT_CONTACT" | "UPDATE_PATIENT_IDENTITY" | "CREATE_ATTENTION" | "UPDATE_ATTENTION" | "REGISTER_APPLIED_DOSE" | "COMPLETE_ATTENTION" | "CANCEL_APPLIED_DOSE" | "CANCEL_ATTENTION";
+            commandType: "CREATE_PATIENT" | "UPDATE_PATIENT_CONTACT" | "UPDATE_PATIENT_IDENTITY" | "REGISTER_ATTENTION" | "CREATE_ATTENTION" | "UPDATE_ATTENTION" | "REGISTER_APPLIED_DOSE" | "COMPLETE_ATTENTION" | "CANCEL_APPLIED_DOSE" | "CANCEL_ATTENTION";
             /** Format: uuid */
             aggregateId: string;
             payload: {

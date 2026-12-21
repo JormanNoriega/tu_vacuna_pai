@@ -10,6 +10,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.pai.api.attentions.controller.AttentionController;
+import com.pai.api.attentions.controller.AttentionRegistrationController;
+import com.pai.api.attentions.service.AttentionRegistrationService;
+import com.pai.api.synchronization.service.command.RegisterAttentionCommandHandler;
+import jakarta.validation.Validation;
 import com.pai.api.attentions.repository.AppliedDoseRepository;
 import com.pai.api.attentions.repository.AttentionRepository;
 import com.pai.api.attentions.service.AttentionMapper;
@@ -90,6 +94,7 @@ class DoseRegistrationPostgresIntegrationTest {
   private final UUID vaccine = UUID.randomUUID();
   private final UUID doseOption = UUID.randomUUID();
   private final UUID attention = UUID.randomUUID();
+  private final UUID patient = UUID.randomUUID();
   private InventoryService inventory;
   private InventoryReceiptWorkflow receipts;
   private DoseConsumptionService consumption;
@@ -147,7 +152,6 @@ class DoseRegistrationPostgresIntegrationTest {
         institution, vaccine);
     db.update("INSERT INTO app.vaccine_options(id, vaccine_id, field_type, value, display_name, created_by, updated_by) "
         + "VALUES (?, ?, 'dose', '1', 'Única', ?, ?)", doseOption, vaccine, user, user);
-    UUID patient = UUID.randomUUID();
     db.update("INSERT INTO app.patients (id, institution_id, document_type, document_number, first_name, last_name, "
         + "birth_date, sex) VALUES (?, ?, 'CC', '1234567', 'Test', 'Test', '2000-01-01', 'MALE')", patient, institution);
     db.update("INSERT INTO app.attentions (id, patient_id, professional_id, institution_id, attention_date) "
@@ -181,13 +185,20 @@ class DoseRegistrationPostgresIntegrationTest {
     var repositories = new JpaRepositoryFactory(SharedEntityManagerCreator.createSharedEntityManager(emf));
     var processed = new ProcessedOperationsService(repositories.getRepository(ProcessedOperationRepository.class), json, db);
     var audit = new AuditService(repositories.getRepository(AuditEventRepository.class), new AuditEventMapper(), json);
+    var patients = mock(PatientScopePolicy.class);
+    when(patients.existsInInstitution(patient, institution)).thenReturn(true);
     var service = transactional(new AttentionService(repositories.getRepository(AttentionRepository.class),
-        repositories.getRepository(AppliedDoseRepository.class), mock(PatientScopePolicy.class), catalog, identity, scope,
+        repositories.getRepository(AppliedDoseRepository.class), patients, catalog, identity, scope,
         new IdempotencyCoordinator(audit, processed), new AttentionMapper(), new DoseCommandPayloadFactory(mapper),
         new ClinicalLotService(db, identity, scope), consumption));
+    var registrations = transactional(new AttentionRegistrationService(service,
+        new IdempotencyCoordinator(audit, processed), identity, scope,
+        Validation.buildDefaultValidatorFactory().getValidator()));
     sync = new SyncPushService(identity, mock(PatientMergeRequestService.class), processed,
-        List.of(new RegisterDoseCommandHandler(service, new SyncPayloadConverter(json))));
-    rest = MockMvcBuilders.standaloneSetup(new AttentionController(service))
+        List.of(new RegisterDoseCommandHandler(service, new SyncPayloadConverter(json)),
+            new RegisterAttentionCommandHandler(registrations, new SyncPayloadConverter(json))));
+    rest = MockMvcBuilders.standaloneSetup(new AttentionController(service),
+            new AttentionRegistrationController(registrations))
         .setControllerAdvice(new GlobalExceptionHandler()).build();
     auth = UsernamePasswordAuthenticationToken.authenticated(profile, "", List.of());
   }
@@ -251,6 +262,101 @@ class DoseRegistrationPostgresIntegrationTest {
   }
 
   // ------------------------------------------------------------------ pruebas
+
+  private SyncOperation registration(UUID id, UUID lot, UUID firstDose, UUID secondDose) {
+    Instant at = Instant.now();
+    return new SyncOperation(id, "REGISTER_ATTENTION", id, Map.of(
+        "attention", Map.of("patientId", patient, "attentionDate", at,
+            "paiwebRegistered", true),
+        "doses", List.of(
+            Map.of("id", firstDose, "data", body(lot, at)),
+            Map.of("id", secondDose, "data", body(lot, at)))), List.of());
+  }
+
+  @Test
+  void completeRegistrationIsAtomicAndReplaysWithoutConsumingAgain() {
+    UUID lot = custody(3, 1, LocalDate.now().plusYears(1));
+    consumption.activate(user, institution, null);
+    UUID id = UUID.randomUUID();
+    var operation = registration(id, lot, UUID.randomUUID(), UUID.randomUUID());
+    var repositories = new JpaRepositoryFactory(SharedEntityManagerCreator.createSharedEntityManager(emf));
+    var attentionRepository = repositories.getRepository(AttentionRepository.class);
+    var doseRepository = repositories.getRepository(AppliedDoseRepository.class);
+    assertThat(attentionRepository.countDistinctPatientsByInstitutionId(institution,
+        com.pai.api.attentions.state.AttentionState.COMPLETED)).isZero();
+    push(operation);
+    push(operation);
+    assertThat(db.queryForObject("SELECT status FROM app.attentions WHERE id = ?", String.class, id))
+        .isEqualTo("COMPLETED");
+    assertThat(db.queryForObject("SELECT COUNT(*) FROM app.applied_doses WHERE attention_id = ?", Long.class, id))
+        .isEqualTo(2);
+    assertThat(held(lot)).isEqualTo(1);
+    assertThat(attentionRepository.countDistinctPatientsByInstitutionId(institution,
+        com.pai.api.attentions.state.AttentionState.COMPLETED)).isEqualTo(1);
+    assertThat(doseRepository.countByInstitutionId(institution,
+        com.pai.api.attentions.entity.AppliedDoseEntity.Status.CANCELLED)).isEqualTo(2);
+    assertThat(db.queryForObject("SELECT COUNT(*) FROM app.processed_operations WHERE institution_id = ?",
+        Long.class, institution)).isEqualTo(1);
+    // Reutilizar el id para otro contenido se rechaza y conserva el registro.
+    var changed = new HashMap<>(operation.payload());
+    changed.put("attention", Map.of("patientId", patient, "observations", "cambio"));
+    assertThat(sync.push(user, new SyncPushRequest(List.of(new SyncOperation(id,
+        "REGISTER_ATTENTION", id, changed, List.of())))).rejected()).hasSize(1);
+    assertThat(held(lot)).isEqualTo(1);
+  }
+
+  @Test
+  void failureOfSecondDoseRollsBackTheWholeRegistrationIncludingInventory() {
+    UUID lot = custody(3, 1, LocalDate.now().plusYears(1));
+    consumption.activate(user, institution, null);
+    UUID id = UUID.randomUUID(), second = UUID.randomUUID();
+    var operation = registration(id, lot, UUID.randomUUID(), second);
+    db.execute("CREATE FUNCTION app.test_registration_fail() RETURNS trigger LANGUAGE plpgsql AS $$ "
+        + "BEGIN RAISE EXCEPTION 'second dose failure'; END; $$");
+    db.execute("CREATE TRIGGER trg_registration_fail BEFORE INSERT ON app.inventory_dose_resolutions "
+        + "FOR EACH ROW WHEN (NEW.dose_id = '" + second + "'::uuid) EXECUTE FUNCTION app.test_registration_fail()");
+    try {
+      org.assertj.core.api.Assertions.assertThatThrownBy(() -> push(operation))
+          .hasStackTraceContaining("second dose failure");
+    } finally {
+      db.execute("DROP TRIGGER trg_registration_fail ON app.inventory_dose_resolutions");
+      db.execute("DROP FUNCTION app.test_registration_fail()");
+    }
+    assertThat(db.queryForObject("SELECT COUNT(*) FROM app.attentions WHERE id = ?", Long.class, id)).isZero();
+    assertThat(db.queryForObject("SELECT COUNT(*) FROM app.applied_doses WHERE attention_id = ?", Long.class, id)).isZero();
+    assertThat(db.queryForObject("SELECT COUNT(*) FROM app.processed_operations WHERE operation_id = ?", Long.class, id))
+        .isZero();
+    assertThat(db.queryForObject("SELECT COUNT(*) FROM app.audit_events WHERE resource_id = ?", Long.class, id)).isZero();
+    assertThat(held(lot)).isEqualTo(3);
+    push(operation);
+    assertThat(held(lot)).isEqualTo(1);
+  }
+
+  @Test
+  void registrationRejectsEmptyDosesBeforeCreatingAnAttention() {
+    UUID id = UUID.randomUUID();
+    var operation = new SyncOperation(id, "REGISTER_ATTENTION", id,
+        Map.of("attention", Map.of("patientId", patient), "doses", List.of()), List.of());
+    assertThat(sync.push(user, new SyncPushRequest(List.of(operation))).rejected()).hasSize(1);
+    assertThat(db.queryForObject("SELECT COUNT(*) FROM app.attentions WHERE id = ?", Long.class, id)).isZero();
+  }
+
+  @Test
+  void restRegistersTheWholeAttentionAndReplaysItsResponse() throws Exception {
+    UUID lot = custody(3, 1, LocalDate.now().plusYears(1));
+    consumption.activate(user, institution, null);
+    UUID id = UUID.randomUUID();
+    var operation = registration(id, lot, UUID.randomUUID(), UUID.randomUUID());
+    String content = JsonMapper.builder().build().writeValueAsString(operation.payload());
+    for (int attempt = 0; attempt < 2; attempt++) {
+      rest.perform(post("/api/v1/attentions/{id}/registration", id).principal(auth)
+          .header("Idempotency-Key", id.toString()).contentType(MediaType.APPLICATION_JSON)
+          .content(content)).andExpect(status().isCreated());
+    }
+    assertThat(held(lot)).isEqualTo(1);
+    assertThat(db.queryForObject("SELECT COUNT(*) FROM app.applied_doses WHERE attention_id = ?", Long.class, id))
+        .isEqualTo(2);
+  }
 
   @Test
   void restRegistrationConsumesOnceEvenWhenRetried() throws Exception {

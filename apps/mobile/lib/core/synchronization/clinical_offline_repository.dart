@@ -10,6 +10,7 @@ import 'sync_operation.dart';
 import 'sync_outbox.dart';
 import 'sync_status.dart';
 import '../../features/attentions/domain/entities/attention.dart';
+import '../../features/attentions/domain/entities/attention_registration.dart';
 import '../../features/patients/domain/entities/new_patient.dart';
 import '../../features/patients/domain/entities/patient.dart';
 
@@ -56,6 +57,105 @@ class ClinicalOfflineRepository {
     final raw = await _db.syncMetadataValue(await _draftKey());
     return raw == null ? null : jsonDecode(raw) as Map<String, dynamic>;
   }
+
+  /// Confirmación indivisible: atención final, dosis, outbox y retirada del
+  /// borrador se confirman juntos. Un fallo conserva el borrador y no deja dosis.
+  Future<Attention> registerAttentionLocal({
+    required String attentionId,
+    required Map<String, dynamic> details,
+    required List<RegistrationDose> doses,
+  }) => _db.transaction(() async {
+    if (doses.isEmpty ||
+        doses.length > 100 ||
+        doses.map((dose) => dose.id).toSet().length != doses.length) {
+      throw StateError(
+        'Confirma entre una y cien dosis, sin identificadores repetidos.',
+      );
+    }
+    final profile = await _db.currentUserProfile();
+    if (profile == null) throw StateError('No hay perfil local.');
+    final patientId = details['patientId'] as String;
+    final payload = {
+      'attention': details,
+      'doses': doses.map((dose) => dose.toJson()).toList(),
+    };
+    final previous = await _outbox.byOperationId(attentionId);
+    if (previous != null) {
+      if (previous.operation.commandType != SyncCommandType.registerAttention ||
+          !const DeepCollectionEquality().equals(
+            previous.operation.payload,
+            payload,
+          )) {
+        throw StateError('La atención ya se guardó con otros datos.');
+      }
+      return attentionLocalWithDoses(attentionId);
+    }
+    if (await _db.attentionLocalById(attentionId) != null) {
+      throw StateError('La atención ya existe.');
+    }
+    for (final dose in doses) {
+      if (await _db.appliedDoseLocalById(dose.id) != null) {
+        throw StateError('Una dosis ya pertenece a un registro guardado.');
+      }
+    }
+    await _outbox.commitLocalWrite(
+      operation: SyncOperation(
+        operationId: attentionId,
+        commandType: SyncCommandType.registerAttention,
+        aggregateId: attentionId,
+        payload: payload,
+        dependencies: await _dependencies(patientId),
+        summary: 'Atención completa · ${doses.length} dosis',
+      ),
+      writeLocal: () async {
+        await _db.upsertAttentionLocal(
+          AttentionsLocalCompanion.insert(
+            id: attentionId,
+            institutionId: profile.institutionId,
+            patientId: patientId,
+            vaccinatorId: Value(profile.id),
+            status: 'COMPLETED',
+            attentionDate: Value(_epoch(details['attentionDate'] as String?)),
+            observations: Value(details['observations'] as String?),
+            latitude: Value((details['latitude'] as num?)?.toDouble()),
+            longitude: Value((details['longitude'] as num?)?.toDouble()),
+            details: Value(jsonEncode(details)),
+            version: 0,
+            syncState: SyncAggregateState.pendingSync.value,
+            updatedAt: _epochNow(),
+          ),
+        );
+        for (final dose in doses) {
+          final data = dose.data;
+          await _db.upsertAppliedDoseLocal(
+            AppliedDosesLocalCompanion.insert(
+              id: dose.id,
+              attentionId: attentionId,
+              vaccineId: Value(data['vaccineId'] as String),
+              status: 'REGISTERED',
+              appliedAt:
+                  _epoch(data['applicationDate'] as String?) ?? _epochNow(),
+              lot: Value(data['lotNumber'] as String?),
+              details: Value(
+                jsonEncode({
+                  ...data,
+                  'attentionId': attentionId,
+                  'vaccineName': dose.vaccineName,
+                  'doseLabel': dose.doseLabel,
+                }),
+              ),
+              vaccineNameSnapshot: dose.vaccineName,
+              doseLabelSnapshot: Value(dose.doseLabel),
+              syncState: SyncAggregateState.pendingSync.value,
+              updatedAt: _epochNow(),
+            ),
+          );
+        }
+        await saveDraft({});
+      },
+    );
+    return attentionLocalWithDoses(attentionId);
+  });
 
   Future<Patient?> patientById(String id) async {
     final row = await _db.patientLocalById(id);
@@ -217,9 +317,9 @@ class ClinicalOfflineRepository {
     final existing = await _db.appliedDoseLocalById(doseId);
     if (existing != null) {
       if (!const DeepCollectionEquality().equals(
-            jsonDecode(existing.details),
-            operation.payload,
-          )) {
+        jsonDecode(existing.details),
+        operation.payload,
+      )) {
         throw StateError(
           'El identificador de dosis ya se utilizó con otros datos.',
         );
@@ -228,21 +328,28 @@ class ClinicalOfflineRepository {
     }
 
     await _outbox.commitLocalWrite(
-      writeLocal: () => _db.upsertAppliedDoseLocal(
-        AppliedDosesLocalCompanion.insert(
-          id: doseId,
-          attentionId: attentionId,
-          vaccineId: Value(vaccineId),
-          status: 'REGISTERED',
-          appliedAt: _epoch(applicationDate) ?? _epochNow(),
-          lot: Value(lotNumber),
-          details: Value(jsonEncode(operation.payload)),
-          vaccineNameSnapshot: vaccineNameSnapshot,
-          doseLabelSnapshot: Value(doseLabelSnapshot),
-          syncState: SyncAggregateState.pendingSync.value,
-          updatedAt: _epochNow(),
-        ),
-      ),
+      writeLocal: () async {
+        final attention = await _db.attentionLocalById(attentionId);
+        if (attention == null ||
+            !['DRAFT', 'IN_PROGRESS'].contains(attention.status)) {
+          throw StateError('La atención no admite nuevas dosis.');
+        }
+        await _db.upsertAppliedDoseLocal(
+          AppliedDosesLocalCompanion.insert(
+            id: doseId,
+            attentionId: attentionId,
+            vaccineId: Value(vaccineId),
+            status: 'REGISTERED',
+            appliedAt: _epoch(applicationDate) ?? _epochNow(),
+            lot: Value(lotNumber),
+            details: Value(jsonEncode(operation.payload)),
+            vaccineNameSnapshot: vaccineNameSnapshot,
+            doseLabelSnapshot: Value(doseLabelSnapshot),
+            syncState: SyncAggregateState.pendingSync.value,
+            updatedAt: _epochNow(),
+          ),
+        );
+      },
       operation: operation,
     );
 
@@ -264,11 +371,22 @@ class ClinicalOfflineRepository {
     );
 
     await _outbox.commitLocalWrite(
-      writeLocal: () => _db.updateAttentionSyncState(
-        attentionId,
-        SyncAggregateState.pendingSync.value,
-        status: 'COMPLETED',
-      ),
+      writeLocal: () async {
+        final attention = await _db.attentionLocalById(attentionId);
+        if (attention == null ||
+            !['DRAFT', 'IN_PROGRESS'].contains(attention.status)) {
+          throw StateError('La atención no se puede finalizar.');
+        }
+        final doses = await _db.appliedDosesLocalByAttention(attentionId);
+        if (!doses.any((dose) => dose.status == 'REGISTERED')) {
+          throw StateError('La atención requiere al menos una dosis vigente.');
+        }
+        await _db.updateAttentionSyncState(
+          attentionId,
+          SyncAggregateState.pendingSync.value,
+          status: 'COMPLETED',
+        );
+      },
       operation: operation,
     );
 
@@ -433,7 +551,7 @@ class ClinicalOfflineRepository {
     Map<String, dynamic> details,
   ) async {
     final row = await _db.attentionLocalById(attentionId);
-    if (row == null || row.status == 'COMPLETED') {
+    if (row == null || !['DRAFT', 'IN_PROGRESS'].contains(row.status)) {
       throw StateError('La atención no es editable.');
     }
     final payload = {

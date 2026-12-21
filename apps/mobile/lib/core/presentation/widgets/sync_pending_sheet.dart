@@ -619,6 +619,7 @@ class _StatusChip extends StatelessWidget {
 
 String _labelFor(SyncOperation operation) => switch (operation.commandType) {
   SyncCommandType.createPatient => 'Paciente nuevo',
+  SyncCommandType.registerAttention => 'Atención completa',
   SyncCommandType.createAttention => 'Atencion',
   SyncCommandType.updateAttention => 'Detalles de atención',
   SyncCommandType.registerAppliedDose => 'Vacuna aplicada',
@@ -627,6 +628,7 @@ String _labelFor(SyncOperation operation) => switch (operation.commandType) {
 
 IconData _iconFor(SyncOperation operation) => switch (operation.commandType) {
   SyncCommandType.createPatient => Icons.person_add_alt_1_rounded,
+  SyncCommandType.registerAttention => Icons.task_alt_rounded,
   SyncCommandType.createAttention => Icons.assignment_rounded,
   SyncCommandType.updateAttention => Icons.edit_note_rounded,
   SyncCommandType.registerAppliedDose => Icons.vaccines_rounded,

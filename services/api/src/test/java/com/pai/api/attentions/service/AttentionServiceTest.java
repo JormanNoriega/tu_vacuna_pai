@@ -376,7 +376,7 @@ class AttentionServiceTest {
         .thenReturn(Optional.of(draft));
     when(attentions.save(any(AttentionEntity.class)))
         .thenAnswer(invocation -> invocation.getArgument(0));
-    when(doses.findByAttentionIdOrderByCreatedAtAsc(draft.getId())).thenReturn(List.of());
+    when(doses.findByAttentionIdOrderByCreatedAtAsc(draft.getId())).thenReturn(List.of(dose(draft.getId())));
 
     AttentionResponse response = service.complete(ACTOR_ID, draft.getId());
 
@@ -386,6 +386,18 @@ class AttentionServiceTest {
             && record.institutionId().equals(INSTITUTION_ID)
             && record.action() == AuditAction.ATTENTION_COMPLETED
             && record.resourceType() == AuditResourceType.ATTENTION));
+  }
+
+  @Test
+  void complete_rejectsAnEmptyAttention() {
+    AttentionEntity draft = attention("DRAFT");
+    when(identity.resolve(ACTOR_ID)).thenReturn(actor());
+    when(attentions.findByIdAndInstitutionId(draft.getId(), INSTITUTION_ID))
+        .thenReturn(Optional.of(draft));
+    assertThatThrownBy(() -> service.complete(ACTOR_ID, draft.getId()))
+        .isInstanceOf(InvalidClinicalStateException.class);
+    assertThat(draft.getStatus().code()).isEqualTo("DRAFT");
+    verify(attentions, never()).save(any());
   }
 
   private static ClinicalLotPolicy lotPolicy() {

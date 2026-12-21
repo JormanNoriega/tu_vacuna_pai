@@ -63,7 +63,8 @@ public class SyncPullService {
           row.getOperationId(),
           row.getCommandType(),
           row.getAggregateId(),
-          readPayload(row.getPayload()),
+          readPayload("REGISTER_ATTENTION".equals(row.getCommandType())
+              ? row.getResponsePayload() : row.getPayload()),
           List.of()));
     }
 

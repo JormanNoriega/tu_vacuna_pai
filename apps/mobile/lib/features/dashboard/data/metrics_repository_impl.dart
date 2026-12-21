@@ -74,6 +74,9 @@ class MetricsRepositoryImpl implements MetricsRepository {
     var pendingDoses = 0;
     for (final entry in await outbox.pendingEntries()) {
       switch (entry.operation.commandType) {
+        case SyncCommandType.registerAttention:
+          pendingAttentions++;
+          pendingDoses += (entry.operation.payload['doses'] as List).length;
         case SyncCommandType.createAttention:
           pendingAttentions++;
         case SyncCommandType.registerAppliedDose:

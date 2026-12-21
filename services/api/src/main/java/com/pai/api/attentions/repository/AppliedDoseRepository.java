@@ -31,7 +31,8 @@ public interface AppliedDoseRepository extends JpaRepository<AppliedDoseEntity, 
    */
   @Query("""
       SELECT COUNT(d) FROM AppliedDoseEntity d, AttentionEntity a
-      WHERE a.id = d.attentionId AND a.institutionId = :institutionId AND d.status <> :excluded
+       WHERE a.id = d.attentionId AND a.institutionId = :institutionId AND d.status <> :excluded
+         AND a.status = com.pai.api.attentions.state.AttentionState.COMPLETED
       """)
   long countByInstitutionId(
       @Param("institutionId") UUID institutionId,
@@ -43,7 +44,8 @@ public interface AppliedDoseRepository extends JpaRepository<AppliedDoseEntity, 
    */
   @Query("""
       SELECT COUNT(d) FROM AppliedDoseEntity d, AttentionEntity a
-      WHERE a.id = d.attentionId AND a.institutionId = :institutionId AND a.professionalId = :professionalId AND d.status <> :excluded
+       WHERE a.id = d.attentionId AND a.institutionId = :institutionId AND a.professionalId = :professionalId AND d.status <> :excluded
+         AND a.status = com.pai.api.attentions.state.AttentionState.COMPLETED
       """)
   long countByInstitutionIdAndProfessionalId(
       @Param("institutionId") UUID institutionId,

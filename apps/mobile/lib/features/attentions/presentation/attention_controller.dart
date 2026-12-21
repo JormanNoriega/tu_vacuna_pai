@@ -14,17 +14,16 @@ import '../../patients/domain/entities/patient.dart';
 import '../../patients/domain/use_cases/create_patient.dart';
 import '../../patients/domain/use_cases/search_patient.dart';
 import '../domain/entities/attention.dart';
+import '../domain/entities/attention_registration.dart';
 import '../domain/use_cases/attentions_use_cases.dart';
 
 /// Orquesta el flujo clinico del vacunador: busqueda/creacion de paciente,
 /// seleccion de vacuna del catalogo efectivo, registro de dosis y cierre de la
 /// atencion.
 ///
-/// Camino offline: cuando la sesion esta en [SessionStatus.offlineAuthorized],
-/// la cadena clinica escribe en el working set local + outbox a traves de
-/// [offlineRepository]; el [SyncEngine] la empuja al reconectar. Con sesion
-/// online se mantiene el camino online-first contra la API. Las cancelaciones y
-/// ediciones siguen siendo online-only.
+/// Las confirmaciones escriben atención completa + dosis + outbox en una sola
+/// transacción local, también con conexión. El formulario se recupera por
+/// separado; el protocolo incremental solo se conserva para registros antiguos.
 class AttentionController extends AsyncController {
   AttentionController({
     required super.sessionManager,
@@ -45,6 +44,7 @@ class AttentionController extends AsyncController {
     this.listPatientAttentions,
     this.offlineRepository,
     this.lotRepository,
+    this.registerAttention,
   });
 
   final SearchPatient searchPatient;
@@ -67,10 +67,59 @@ class AttentionController extends AsyncController {
   /// el flujo opera solo online.
   final ClinicalOfflineRepository? offlineRepository;
   final ClinicalLotRepository? lotRepository;
+  final RegisterAttention? registerAttention;
+  String _registrationId = uuidV4();
+
+  /// Guarda la confirmación completa. La falta de red solo afecta al outbox.
+  Future<bool> submitRegistration({
+    required OfflineAccess offline,
+    required Map<String, dynamic> details,
+    required List<RegistrationDose> doses,
+  }) async {
+    var saved = false;
+    await execute((token) async {
+      _authorize(offline, OperationPermission.createAttention);
+      _authorize(offline, OperationPermission.registerDose);
+      _authorize(offline, OperationPermission.completeAttention);
+      if (_patient == null) throw StateError('Selecciona un paciente.');
+      final attentionDetails = {...details, 'patientId': _patient!.id};
+      if (offlineRepository != null) {
+        _attention = await offlineRepository!.registerAttentionLocal(
+          attentionId: _registrationId,
+          details: attentionDetails,
+          doses: doses,
+        );
+      } else {
+        final register = registerAttention;
+        if (register == null) {
+          throw StateError('No se configuró el registro de atención.');
+        }
+        _attention = await register(token, _registrationId, {
+          'attention': attentionDetails,
+          'doses': doses.map((dose) => dose.toJson()).toList(),
+        }, offline: offline);
+      }
+      saved = true;
+    });
+    return saved;
+  }
+
+  Future<void> discardDraft() async {
+    if (_attention != null && _attention!.status != 'COMPLETED') {
+      throw StateError(
+        'Este registro antiguo contiene datos guardados. Finalízalo antes de descartarlo.',
+      );
+    }
+    await offlineRepository?.saveDraft({});
+    resetFlow();
+  }
 
   Future<void> saveDraft(Map<String, dynamic> draft) async {
     await offlineRepository?.saveDraft({
-      ...draft, 'patientId': _patient?.id, 'attentionId': _attention?.id,
+      ...draft,
+      'patientId': _patient?.id,
+      'attentionId': _attention?.id,
+      'registrationId': _registrationId,
     });
   }
 
@@ -79,6 +128,7 @@ class AttentionController extends AsyncController {
     if (repository == null) return null;
     final draft = await repository.loadDraft();
     if (draft == null || draft.isEmpty) return null;
+    _registrationId = draft['registrationId'] as String? ?? uuidV4();
     final attentionId = draft['attentionId'] as String?;
     if (attentionId != null) {
       _attention = await repository.attentionLocalWithDoses(attentionId);
@@ -98,21 +148,29 @@ class AttentionController extends AsyncController {
       await lotRepository?.forVaccine(vaccineId) ?? [];
 
   Future<ClinicalLot> declareLot({
-    required String vaccineId, required String lotNumber,
-    required String manufacturer, required String expiresOn,
+    required String vaccineId,
+    required String lotNumber,
+    required String manufacturer,
+    required String expiresOn,
     required OfflineAccess offline,
   }) async {
     _authorize(offline, OperationPermission.registerDose);
-    return lotRepository!.declare(vaccineId: vaccineId, lotNumber: lotNumber,
-      manufacturer: manufacturer, expiresOn: expiresOn);
+    return lotRepository!.declare(
+      vaccineId: vaccineId,
+      lotNumber: lotNumber,
+      manufacturer: manufacturer,
+      expiresOn: expiresOn,
+    );
   }
 
-  bool _isOffline(OfflineAccess offline) =>
-      offlineRepository != null;
+  bool _isOffline(OfflineAccess offline) => offlineRepository != null;
 
   void _authorize(OfflineAccess access, OperationPermission operation) {
     const OfflinePolicy().ensureWritable(
-      status: access.status, permissions: access.permissions, operation: operation);
+      status: access.status,
+      permissions: access.permissions,
+      operation: operation,
+    );
   }
 
   List<EffectiveVaccine> _effectiveVaccines = const [];
@@ -258,7 +316,8 @@ class AttentionController extends AsyncController {
             ? await listPatientAttentions!(token, patientId)
             : await Future.wait(
                 (await repository.database.attentionsLocalByPatient(patientId))
-                    .map((row) => repository.attentionLocalWithDoses(row.id)));
+                    .map((row) => repository.attentionLocalWithDoses(row.id)),
+              );
         final doses = <AppliedDose>[];
         for (final att in attentions) {
           for (final d in att.doses) {
@@ -280,9 +339,11 @@ class AttentionController extends AsyncController {
     return _previousAppliedDoses.any((applied) {
       final matchVaccine = applied.vaccineId == vaccineId;
       if (!matchVaccine) return false;
-      final matchLabel = applied.doseLabelSnapshot.trim().toLowerCase() ==
+      final matchLabel =
+          applied.doseLabelSnapshot.trim().toLowerCase() ==
           doseOption.displayName.trim().toLowerCase();
-      final matchValue = applied.doseValueSnapshot != null &&
+      final matchValue =
+          applied.doseValueSnapshot != null &&
           applied.doseValueSnapshot!.trim().toLowerCase() ==
               doseOption.value.trim().toLowerCase();
       return matchLabel || matchValue;
@@ -756,6 +817,7 @@ class AttentionController extends AsyncController {
 
   /// Reinicia el flujo de nueva atencion (no borra el catalogo efectivo).
   void resetFlow() {
+    _registrationId = uuidV4();
     _patient = null;
     _attention = null;
     _searchResults = const [];

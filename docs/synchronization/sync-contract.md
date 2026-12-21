@@ -1,7 +1,7 @@
 # Contrato de sincronización (autoridad semántica)
 
-- Estado: Diseño aprobado (Fase 0)
-- Fecha: 2026-09-07
+- Estado: Implementado, registro clínico atómico
+- Fecha: 2026-12-20
 - Alcance: Flutter (SyncEngine/outbox) y Spring Boot (procesamiento de comandos)
 
 > Este documento es la **autoridad semántica** de la sincronización offline.
@@ -29,12 +29,14 @@
 
 ## Comandos de dominio (D1)
 
-Los comandos son el contrato lógico. Son **9** y están definidos en
-`docs/architecture/architecture.md` §11.4 y `docs/domain/invariants.md`.
+Los comandos son el contrato lógico. `REGISTER_ATTENTION` es el camino actual
+para nuevas confirmaciones; los comandos incrementales se conservan para
+compatibilidad con dispositivos y colas anteriores.
 
 | `command_type` | Agregado | Descripción | Atomicidad |
 |---|---|---|---|
 | `CREATE_PATIENT` | patient | Crear paciente | atómico |
+| `REGISTER_ATTENTION` | attention | Registrar atención completa y todas sus dosis, con efectos logísticos | atómico |
 | `UPDATE_PATIENT_CONTACT` | patient | Actualizar contacto (teléfono, email, dirección) | atómico |
 | `UPDATE_PATIENT_IDENTITY` | patient | Actualizar identidad (nombres, fecha nacimiento); requiere justificación | atómico |
 | `CREATE_ATTENTION` | attention | Crear atención vacía (`DRAFT`) | atómico |
@@ -43,6 +45,46 @@ Los comandos son el contrato lógico. Son **9** y están definidos en
 | `COMPLETE_ATTENTION` | attention | Pasar atención a `COMPLETED` (bloquea edición) | atómico |
 | `CANCEL_APPLIED_DOSE` | applied_dose | Anular dosis con motivo (append-only) | atómico |
 | `CANCEL_ATTENTION` | attention | Anular atención con motivo | atómico |
+
+### Confirmación completa (flujo actual)
+
+- El formulario mantiene un borrador local recuperable por usuario e institución.
+  No crea una atención clínica ni un comando hasta confirmar.
+- La confirmación guarda atención `COMPLETED`, dosis `REGISTERED`, una operación
+  `REGISTER_ATTENTION` y la limpieza del borrador en una transacción SQLite.
+- El paciente nuevo conserva su comando independiente `CREATE_PATIENT`; el registro
+  completo depende de él. Una atención fallida no elimina al paciente.
+- Payload del push: `{ "attention": CreateAttentionRequest, "doses": [
+  { "id": "UUID de dosis", "data": RegisterDoseRequest } ] }`. Requiere entre
+  1 y 100 dosis con identificadores distintos. No se aceptan textos locales como
+  snapshots del catálogo: el servidor los resuelve.
+- El servidor confirma atención, todas sus dosis, efectos logísticos, auditoría
+  y la operación procesada dentro de una transacción. Un fallo en cualquier dosis
+  revierte el conjunto. El reintento usa los mismos UUID y el mismo payload.
+- El pull de `REGISTER_ATTENTION` contiene **AttentionResponse**, con las dosis,
+  el profesional real y los snapshots definitivos. El móvil lo aplica atómicamente
+  con su cursor. El estado de sincronización se propaga a la atención y sus dosis.
+- `COMPLETED` clínico no significa sincronizado: puede coexistir con `PENDING_SYNC`,
+  `FAILED` o `QUARANTINED`. La bandeja de sincronización representa ese estado técnico.
+- El mismo registro está disponible por REST en `POST /attentions/{id}/registration`,
+  con `Idempotency-Key` obligatorio.
+
+### Compatibilidad y despliegue
+
+Los estados `DRAFT`/`IN_PROGRESS` y los comandos incrementales no se eliminan de la
+persistencia: pueden existir datos o colas antiguas sin enviar. El backend y el móvil
+actualizado siguen procesándolos. Solo un borrador antiguo que ya tenga atención
+creada utiliza el camino incremental al recuperarse; las nuevas confirmaciones
+siempre usan `REGISTER_ATTENTION`.
+
+No se convierten borradores históricos automáticamente en atenciones completas:
+no hay evidencia suficiente para hacerlo. Tampoco se descartan sus dosis al cancelar
+el formulario; se requiere finalizar ese registro.
+
+Desplegar primero el backend y actualizar los clientes que comparten el flujo de
+pull antes de generar nuevos comandos: clientes previos no reconocen
+`REGISTER_ATTENTION`. No requiere migración de tablas ni modificación de colas.
+Las métricas y reportes del servidor solo incluyen atenciones completas vigentes.
 
 ### Estructura común de un comando
 
@@ -59,7 +101,8 @@ Los comandos son el contrato lógico. Son **9** y están definidos en
 ### Reglas de dominio aplicadas por el servidor (invariantes)
 
 - `Attention` `COMPLETED` es inmutable; no se acepta `UPDATE_ATTENTION`.
-- `Attention` se completa solo desde un estado válido (`DRAFT`/`IN_PROGRESS`).
+- `Attention` se registra completa con al menos una dosis vigente. El cierre del
+  protocolo antiguo exige la misma condición desde `DRAFT`/`IN_PROGRESS`.
 - Una atención anulada no recibe nuevas dosis.
 - `AppliedDose` es append-only: no existe edición ni borrado; una corrección es
   `CANCEL_APPLIED_DOSE` (con motivo) + nueva `REGISTER_APPLIED_DOSE`.

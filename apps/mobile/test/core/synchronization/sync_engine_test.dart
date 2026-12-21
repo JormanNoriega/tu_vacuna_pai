@@ -11,6 +11,8 @@ import 'package:tu_vacuna_pai/core/synchronization/sync_engine.dart';
 import 'package:tu_vacuna_pai/core/synchronization/sync_operation.dart';
 import 'package:tu_vacuna_pai/core/synchronization/sync_outbox.dart';
 import 'package:tu_vacuna_pai/core/synchronization/sync_status.dart';
+import 'package:tu_vacuna_pai/core/synchronization/clinical_offline_repository.dart';
+import 'package:tu_vacuna_pai/features/attentions/domain/entities/attention_registration.dart';
 
 import '../../features/admin/fake_admin_repository.dart';
 
@@ -65,29 +67,156 @@ void main() {
     },
   );
 
-  test('descarta pull tardío después de cerrar sesión y conserva cursor', () async {
-    final session = _ChangingSession();
-    final engine = SyncEngine(
-      apiClient: ApiClient(
-        baseUrl: 'http://api.test',
-        httpClient: MockClient((request) async {
-          session.signedOut = true;
-          return http.Response(jsonEncode({
-            'operations': [patientOperation.toJson()],
-            'nextCursor': '10|',
-          }), 200);
+  Future<void> saveRegistration() =>
+      ClinicalOfflineRepository(database: db, outboxRepository: outbox)
+          .registerAttentionLocal(
+            attentionId: 'registration',
+            details: {'patientId': 'patient'},
+            doses: const [
+              RegistrationDose(
+                id: 'dose-1',
+                vaccineName: 'Local',
+                doseLabel: 'Local',
+                data: {'vaccineId': 'vaccine', 'doseOptionId': 'option'},
+              ),
+              RegistrationDose(
+                id: 'dose-2',
+                vaccineName: 'Local',
+                doseLabel: 'Local',
+                data: {'vaccineId': 'vaccine', 'doseOptionId': 'option'},
+              ),
+            ],
+          )
+          .then((_) {});
+
+  test(
+    'aceptar o rechazar registro completo actualiza también sus dosis',
+    () async {
+      await saveRegistration();
+      var accepted = false;
+      final engine = engineWith(
+        MockClient((request) async {
+          if (request.url.path.endsWith('/sync/push')) {
+            final sent =
+                (jsonDecode(request.body) as Map)['operations'] as List;
+            expect(sent, hasLength(1));
+            expect(sent.single['commandType'], 'REGISTER_ATTENTION');
+            return http.Response(
+              jsonEncode({
+                'accepted': accepted ? ['registration'] : [],
+                'rejected': accepted
+                    ? []
+                    : [
+                        {
+                          'operationId': 'registration',
+                          'reason': 'INVALID_STATE',
+                          'error': 'Revisar lote',
+                        },
+                      ],
+              }),
+              200,
+            );
+          }
+          return http.Response('{"operations":[]}', 200);
         }),
+      );
+      await engine.syncOnce();
+      expect(
+        (await db.attentionLocalById('registration'))!.syncState,
+        'FAILED',
+      );
+      expect((await db.appliedDoseLocalById('dose-1'))!.syncState, 'FAILED');
+      expect((await db.appliedDoseLocalById('dose-2'))!.syncState, 'FAILED');
+      await outbox.requeue('registration');
+      accepted = true;
+      await engine.syncOnce();
+      expect(
+        (await db.attentionLocalById('registration'))!.syncState,
+        'SYNCED',
+      );
+      expect((await db.appliedDoseLocalById('dose-1'))!.syncState, 'SYNCED');
+      expect((await db.appliedDoseLocalById('dose-2'))!.syncState, 'SYNCED');
+      engine.dispose();
+    },
+  );
+
+  test('pull de registro completo usa autor y snapshots del servidor de forma atómica', () async {
+    final engine = engineWith(
+      MockClient(
+        (_) async => http.Response(
+          jsonEncode({
+            'operations': [
+              {
+                'operationId': 'remote-registration',
+                'commandType': 'REGISTER_ATTENTION',
+                'aggregateId': 'remote-attention',
+                'payload': {
+                  'patientId': 'patient',
+                  'professionalId': 'other-vaccinator',
+                  'status': 'COMPLETED',
+                  'version': 2,
+                  'completeScheme': true,
+                  'doses': [
+                    {
+                      'id': 'remote-dose',
+                      'vaccineId': 'vaccine',
+                      'status': 'REGISTERED',
+                      'vaccineNameSnapshot': 'Servidor',
+                      'doseLabelSnapshot': 'Única',
+                      'catalogVersion': 7,
+                    },
+                  ],
+                },
+              },
+            ],
+            'nextCursor': '1|',
+          }),
+          200,
+        ),
       ),
-      outbox: outbox,
-      database: db,
-      sessionManager: session,
     );
-    final outcome = await engine.syncOnce();
-    expect(outcome.sessionRequired, isTrue);
-    expect(await db.patientLocalById(patientOperation.aggregateId), isNull);
-    expect(await db.syncMetadataValue('last_pull_cursor'), isNull);
+    expect((await engine.syncOnce()).isSuccess, isTrue);
+    final attention = await db.attentionLocalById('remote-attention');
+    expect(attention!.vaccinatorId, 'other-vaccinator');
+    expect(attention.status, 'COMPLETED');
+    expect(attention.version, 2);
+    expect(
+      (await db.appliedDoseLocalById('remote-dose'))!.vaccineNameSnapshot,
+      'Servidor',
+    );
+    expect(await db.syncMetadataValue('last_pull_cursor'), '1|');
     engine.dispose();
   });
+
+  test(
+    'descarta pull tardío después de cerrar sesión y conserva cursor',
+    () async {
+      final session = _ChangingSession();
+      final engine = SyncEngine(
+        apiClient: ApiClient(
+          baseUrl: 'http://api.test',
+          httpClient: MockClient((request) async {
+            session.signedOut = true;
+            return http.Response(
+              jsonEncode({
+                'operations': [patientOperation.toJson()],
+                'nextCursor': '10|',
+              }),
+              200,
+            );
+          }),
+        ),
+        outbox: outbox,
+        database: db,
+        sessionManager: session,
+      );
+      final outcome = await engine.syncOnce();
+      expect(outcome.sessionRequired, isTrue);
+      expect(await db.patientLocalById(patientOperation.aggregateId), isNull);
+      expect(await db.syncMetadataValue('last_pull_cursor'), isNull);
+      engine.dispose();
+    },
+  );
 
   test('marca completed y synced al recibir accepted', () async {
     await db.upsertPatientLocal(

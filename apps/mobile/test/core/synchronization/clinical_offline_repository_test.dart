@@ -4,6 +4,8 @@ import 'package:tu_vacuna_pai/core/storage/app_database.dart';
 import 'package:tu_vacuna_pai/core/synchronization/clinical_offline_repository.dart';
 import 'package:tu_vacuna_pai/core/synchronization/sync_outbox.dart';
 import 'package:tu_vacuna_pai/core/synchronization/sync_status.dart';
+import 'package:tu_vacuna_pai/core/synchronization/sync_operation.dart';
+import 'package:tu_vacuna_pai/features/attentions/domain/entities/attention_registration.dart';
 import 'package:tu_vacuna_pai/features/patients/domain/entities/new_patient.dart';
 
 void main() {
@@ -31,6 +33,132 @@ void main() {
   });
 
   tearDown(() => db.close());
+
+  RegistrationDose registrationDose(
+    String id, {
+    Object vaccineId = 'vaccine',
+  }) => RegistrationDose(
+    id: id,
+    vaccineName: 'BCG',
+    doseLabel: 'Única',
+    data: {
+      'vaccineId': vaccineId,
+      'doseOptionId': 'option',
+      'applicationDate': '2026-12-20T12:00:00Z',
+      'lotNumber': 'L-1',
+    },
+  );
+
+  test(
+    'confirmación completa encola una operación y el reintento no duplica',
+    () async {
+      await clinical.saveDraft({
+        'fields': {'name': 'Ana'},
+      });
+      final details = {
+        'patientId': 'patient',
+        'attentionDate': '2026-12-20T12:00:00Z',
+      };
+      final doses = [registrationDose('one'), registrationDose('two')];
+      for (var i = 0; i < 2; i++) {
+        final saved = await clinical.registerAttentionLocal(
+          attentionId: 'registration',
+          details: details,
+          doses: doses,
+        );
+        expect(saved.status, 'COMPLETED');
+        expect(saved.doses, hasLength(2));
+      }
+      final pending = await outbox.pendingEntries();
+      expect(pending, hasLength(1));
+      expect(
+        pending.single.operation.commandType,
+        SyncCommandType.registerAttention,
+      );
+      expect(await clinical.loadDraft(), isEmpty);
+      await expectLater(
+        clinical.registerAttentionLocal(
+          attentionId: 'registration',
+          details: {...details, 'observations': 'changed'},
+          doses: doses,
+        ),
+        throwsStateError,
+      );
+      expect(
+        (await db.attentionLocalById('registration'))!.observations,
+        isNull,
+      );
+    },
+  );
+
+  test(
+    'fallo al escribir segunda dosis revierte atención, primera dosis y outbox',
+    () async {
+      final draft = {
+        'fields': {'name': 'Ana'},
+      };
+      await clinical.saveDraft(draft);
+      await expectLater(
+        clinical.registerAttentionLocal(
+          attentionId: 'registration',
+          details: {'patientId': 'patient'},
+          doses: [
+            registrationDose('one'),
+            registrationDose('two', vaccineId: 123),
+          ],
+        ),
+        throwsA(isA<TypeError>()),
+      );
+      expect(await db.attentionLocalById('registration'), isNull);
+      expect(await db.appliedDoseLocalById('one'), isNull);
+      expect(await outbox.pendingCount(), 0);
+      expect(await clinical.loadDraft(), draft);
+    },
+  );
+
+  test('confirmación rechaza atención sin dosis o con ids repetidos', () async {
+    for (final doses in <List<RegistrationDose>>[
+      [],
+      [registrationDose('same'), registrationDose('same')],
+    ]) {
+      await expectLater(
+        clinical.registerAttentionLocal(
+          attentionId: 'registration',
+          details: {'patientId': 'patient'},
+          doses: doses,
+        ),
+        throwsStateError,
+      );
+    }
+    expect(await outbox.pendingCount(), 0);
+  });
+
+  test(
+    'una atención confirmada no admite dosis ni edición posterior',
+    () async {
+      await clinical.registerAttentionLocal(
+        attentionId: 'registration',
+        details: {'patientId': 'patient'},
+        doses: [registrationDose('one')],
+      );
+      await expectLater(
+        clinical.registerDoseLocal(
+          attentionId: 'registration',
+          vaccineId: 'vaccine',
+          doseOptionId: 'option',
+          vaccineNameSnapshot: 'BCG',
+        ),
+        throwsStateError,
+      );
+      await expectLater(
+        clinical.updateAttentionLocal('registration', {
+          'observations': 'change',
+        }),
+        throwsStateError,
+      );
+      expect(await outbox.pendingCount(), 1);
+    },
+  );
 
   const input = NewPatientInput(
     documentType: 'CC',

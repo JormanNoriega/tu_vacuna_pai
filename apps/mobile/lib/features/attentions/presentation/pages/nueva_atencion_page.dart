@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../../app/theme/app_theme.dart';
@@ -55,8 +56,10 @@ class _NuevaAtencionPageState extends State<NuevaAtencionPage> {
     final doses = _stagedDoses.values.where((dose) => dose.isCompleted);
     for (final dose in doses) {
       if (dose.lot == null) {
-        AppSnackbar.warning(context,
-          '${dose.vaccineName}: selecciona un lote local o registra uno provisional.');
+        AppSnackbar.warning(
+          context,
+          '${dose.vaccineName}: selecciona un lote local o registra uno provisional.',
+        );
         return false;
       }
     }
@@ -143,59 +146,98 @@ class _NuevaAtencionPageState extends State<NuevaAtencionPage> {
   Future<void> _draftWrite = Future.value();
 
   Map<String, TextEditingController> get _draftFields => {
-    'documentNumber': _documentNumber, 'firstName': _firstName,
-    'secondName': _secondName, 'lastName': _lastName, 'secondLastName': _secondLastName,
-    'educationLevel': _educationLevel, 'birthPlace': _birthPlace,
-    'gestationalAge': _gestationalAge, 'street': _street, 'locality': _locality,
-    'landline': _landline, 'cellphone': _cellphone, 'email': _email,
-    'contraindicationDetails': _contraindicationDetails, 'reactionDetails': _reactionDetails,
-    'lastMenstrualDate': _lastMenstrualDate, 'previousPregnancies': _previousPregnancies,
-    'birthPlaceDelivery': _birthPlaceDelivery, 'guardianDocument': _guardianDocument,
-    'guardianFirstName': _guardianFirstName, 'guardianLastName': _guardianLastName,
-    'guardianCellphone': _guardianCellphone, 'paiwebReason': _paiwebReason,
+    'documentNumber': _documentNumber,
+    'firstName': _firstName,
+    'secondName': _secondName,
+    'lastName': _lastName,
+    'secondLastName': _secondLastName,
+    'educationLevel': _educationLevel,
+    'birthPlace': _birthPlace,
+    'gestationalAge': _gestationalAge,
+    'street': _street,
+    'locality': _locality,
+    'landline': _landline,
+    'cellphone': _cellphone,
+    'email': _email,
+    'contraindicationDetails': _contraindicationDetails,
+    'reactionDetails': _reactionDetails,
+    'lastMenstrualDate': _lastMenstrualDate,
+    'previousPregnancies': _previousPregnancies,
+    'birthPlaceDelivery': _birthPlaceDelivery,
+    'guardianDocument': _guardianDocument,
+    'guardianFirstName': _guardianFirstName,
+    'guardianLastName': _guardianLastName,
+    'guardianCellphone': _guardianCellphone,
+    'paiwebReason': _paiwebReason,
     'observations': _observations,
   };
 
   Map<String, dynamic> _draftSnapshot() => {
     'fields': _draftFields.map((key, value) => MapEntry(key, value.text)),
-    'step': _currentStep, 'attentionDate': _attentionDate.toIso8601String(),
-    'birthDate': _birthDate?.toIso8601String(), 'documentType': _documentType,
-    'completeScheme': _completeScheme, 'isExistingPatient': _isExistingPatient,
-    'sex': _sex, 'gender': _gender, 'sexualOrientation': _sexualOrientation,
-    'ethnicity': _ethnicity, 'birthCountryId': _birthCountryId,
-    'migrationStatus': _migrationStatus, 'vaccinationCardType': _vaccinationCardType,
-    'affiliationRegime': _affiliationRegime, 'departmentId': _departmentId,
-    'municipalityId': _municipalityId, 'area': _area,
-    'authorizeCalls': _authorizeCalls, 'authorizeEmail': _authorizeEmail,
-    'displaced': _displaced, 'disabled': _disabled, 'deceased': _deceased,
-    'armedConflictVictim': _armedConflictVictim, 'currentlyStudying': _currentlyStudying,
-    'hasContraindication': _hasContraindication, 'hasPreviousReaction': _hasPreviousReaction,
-    'userCondition': _userCondition, 'guardianRelationship': _guardianRelationship,
-    'guardianDocumentType': _guardianDocumentType, 'paiwebRegistered': _paiwebRegistered,
-    'latitude': _latitude, 'longitude': _longitude,
-    'insurer': _selectedInsurer == null ? null : {
-      'id': _selectedInsurer!.id, 'nit': _selectedInsurer!.nit,
-      'name': _selectedInsurer!.name, 'regime': _selectedInsurer!.regime,
-      'code': _selectedInsurer!.code,
-    },
+    'step': _currentStep,
+    'attentionDate': _attentionDate.toIso8601String(),
+    'birthDate': _birthDate?.toIso8601String(),
+    'documentType': _documentType,
+    'completeScheme': _completeScheme,
+    'isExistingPatient': _isExistingPatient,
+    'sex': _sex,
+    'gender': _gender,
+    'sexualOrientation': _sexualOrientation,
+    'ethnicity': _ethnicity,
+    'birthCountryId': _birthCountryId,
+    'migrationStatus': _migrationStatus,
+    'vaccinationCardType': _vaccinationCardType,
+    'affiliationRegime': _affiliationRegime,
+    'departmentId': _departmentId,
+    'municipalityId': _municipalityId,
+    'area': _area,
+    'authorizeCalls': _authorizeCalls,
+    'authorizeEmail': _authorizeEmail,
+    'displaced': _displaced,
+    'disabled': _disabled,
+    'deceased': _deceased,
+    'armedConflictVictim': _armedConflictVictim,
+    'currentlyStudying': _currentlyStudying,
+    'hasContraindication': _hasContraindication,
+    'hasPreviousReaction': _hasPreviousReaction,
+    'userCondition': _userCondition,
+    'guardianRelationship': _guardianRelationship,
+    'guardianDocumentType': _guardianDocumentType,
+    'paiwebRegistered': _paiwebRegistered,
+    'latitude': _latitude,
+    'longitude': _longitude,
+    'insurer': _selectedInsurer == null
+        ? null
+        : {
+            'id': _selectedInsurer!.id,
+            'nit': _selectedInsurer!.nit,
+            'name': _selectedInsurer!.name,
+            'regime': _selectedInsurer!.regime,
+            'code': _selectedInsurer!.code,
+          },
     'doses': _stagedDoses.map((key, value) => MapEntry(key, value.toJson())),
   };
 
   void _scheduleDraft() {
-    if (_restoringDraft || !mounted) return;
+    if (_restoringDraft || _submitting || !mounted) return;
     _draftTimer?.cancel();
     _draftTimer = Timer(const Duration(milliseconds: 250), () {
-      unawaited(_persistDraft().catchError((Object _) {
-        if (mounted) AppSnackbar.error(context, 'No se pudo guardar el borrador local.');
-      }));
+      unawaited(
+        _persistDraft().catchError((Object _) {
+          if (mounted) {
+            AppSnackbar.error(context, 'No se pudo guardar el borrador local.');
+          }
+        }),
+      );
     });
   }
 
   Future<void> _persistDraft() {
     _draftTimer?.cancel();
     final snapshot = _draftSnapshot();
-    _draftWrite = _draftWrite.catchError((Object _) {}).then((_) =>
-        widget.controller.saveDraft(snapshot));
+    _draftWrite = _draftWrite
+        .catchError((Object _) {})
+        .then((_) => widget.controller.saveDraft(snapshot));
     return _draftWrite;
   }
 
@@ -220,7 +262,8 @@ class _NuevaAtencionPageState extends State<NuevaAtencionPage> {
         _documentType = draft['documentType'] as String? ?? 'CC';
         _completeScheme = draft['completeScheme'] == true;
         _isExistingPatient = draft['isExistingPatient'] == true;
-        _sex = draft['sex'] as String?; _gender = draft['gender'] as String?;
+        _sex = draft['sex'] as String?;
+        _gender = draft['gender'] as String?;
         _sexualOrientation = draft['sexualOrientation'] as String?;
         _ethnicity = draft['ethnicity'] as String?;
         _birthCountryId = draft['birthCountryId'] as String?;
@@ -232,15 +275,18 @@ class _NuevaAtencionPageState extends State<NuevaAtencionPage> {
         _area = draft['area'] as String?;
         _authorizeCalls = draft['authorizeCalls'] == true;
         _authorizeEmail = draft['authorizeEmail'] == true;
-        _displaced = draft['displaced'] == true; _disabled = draft['disabled'] == true;
+        _displaced = draft['displaced'] == true;
+        _disabled = draft['disabled'] == true;
         _deceased = draft['deceased'] == true;
         _armedConflictVictim = draft['armedConflictVictim'] == true;
         _currentlyStudying = draft['currentlyStudying'] == true;
         _hasContraindication = draft['hasContraindication'] == true;
         _hasPreviousReaction = draft['hasPreviousReaction'] == true;
         _userCondition = draft['userCondition'] as String?;
-        _guardianRelationship = draft['guardianRelationship'] as String? ?? 'CAREGIVER';
-        _guardianDocumentType = draft['guardianDocumentType'] as String? ?? 'CC';
+        _guardianRelationship =
+            draft['guardianRelationship'] as String? ?? 'CAREGIVER';
+        _guardianDocumentType =
+            draft['guardianDocumentType'] as String? ?? 'CC';
         _paiwebRegistered = draft['paiwebRegistered'] == true;
         _latitude = (draft['latitude'] as num?)?.toDouble();
         _longitude = (draft['longitude'] as num?)?.toDouble();
@@ -248,14 +294,24 @@ class _NuevaAtencionPageState extends State<NuevaAtencionPage> {
           _selectedInsurer = HealthInsurer.fromJson(insurer);
         }
         final doses = draft['doses'] as Map<String, dynamic>? ?? {};
-        _stagedDoses.addAll(doses.map((key, value) =>
-          MapEntry(key, StagedDose.fromJson(value as Map<String, dynamic>))));
+        _stagedDoses.addAll(
+          doses.map(
+            (key, value) => MapEntry(
+              key,
+              StagedDose.fromJson(value as Map<String, dynamic>),
+            ),
+          ),
+        );
       });
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _pageController.hasClients) _pageController.jumpToPage(_currentStep);
+        if (mounted && _pageController.hasClients) {
+          _pageController.jumpToPage(_currentStep);
+        }
       });
     } catch (_) {
-      if (mounted) AppSnackbar.error(context, 'No se pudo recuperar el borrador.');
+      if (mounted) {
+        AppSnackbar.error(context, 'No se pudo recuperar el borrador.');
+      }
     } finally {
       if (mounted) setState(() => _restoringDraft = false);
     }
@@ -499,6 +555,8 @@ class _NuevaAtencionPageState extends State<NuevaAtencionPage> {
 
     try {
       if (!await _validateReceivedLots() || !mounted) return;
+      // Persistir el identificador de registro antes de cualquier escritura.
+      await _persistDraft();
       // 1. Si es paciente nuevo, registrarlo
       Patient? currentPatient = widget.controller.patient;
 
@@ -647,22 +705,50 @@ class _NuevaAtencionPageState extends State<NuevaAtencionPage> {
         }
       }
 
-      // 2. Asegurar que existe una atención iniciada para el paciente
+      // Nuevas atenciones: una única confirmación local y un único comando.
+      // El camino inferior solo recupera borradores clínicos de versiones antiguas.
+      if (widget.controller.attention == null) {
+        await _persistDraft();
+        final now = DateTime.now();
+        final confirmed = _stagedDoses.values
+            .where((dose) => dose.isCompleted)
+            .toList();
+        final saved = await widget.controller.submitRegistration(
+          offline: widget.offline,
+          details: {
+            'attentionDate': clinicalInstant(_attentionDate, now),
+            'observations': _observations.text.trim(),
+            'completeScheme': _completeScheme,
+            'paiwebRegistered': _paiwebRegistered,
+            'paiwebNotRegisteredReason': _paiwebRegistered
+                ? null
+                : _paiwebReason.text.trim(),
+            'latitude': _latitude,
+            'longitude': _longitude,
+          },
+          doses: confirmed.map((dose) => dose.toRegistrationDose(now)).toList(),
+        );
+        if (!mounted) return;
+        if (saved) {
+          AppSnackbar.success(
+            context,
+            'Atención guardada en el dispositivo. Pendiente de sincronización.',
+          );
+          _resetForm();
+          widget.onFinished?.call();
+        } else {
+          AppSnackbar.error(
+            context,
+            widget.controller.error ??
+                'No se pudo guardar la atención. El borrador se conserva.',
+          );
+        }
+        return;
+      }
+
+      // Compatibilidad: finalizar un registro parcial anterior a REGISTER_ATTENTION.
       final now = DateTime.now();
-      final isAttentionToday =
-          _attentionDate.year == now.year &&
-          _attentionDate.month == now.month &&
-          _attentionDate.day == now.day;
-      final attentionDateIso = isAttentionToday
-          ? now.toUtc().toIso8601String()
-          : DateTime(
-              _attentionDate.year,
-              _attentionDate.month,
-              _attentionDate.day,
-              12,
-              0,
-              0,
-            ).toUtc().toIso8601String();
+      final attentionDateIso = clinicalInstant(_attentionDate, now);
       final currentAttention = await widget.controller.ensureAttentionStarted(
         offline: widget.offline,
         observations: _observations.text.trim(),
@@ -681,21 +767,26 @@ class _NuevaAtencionPageState extends State<NuevaAtencionPage> {
       }
 
       // 3. Registrar cada dosis configurada en borrador (únicamente las confirmadas)
+      final registeredIds = widget.controller.doses
+          .map((dose) => dose.id)
+          .toSet();
+      final confirmedIds = _stagedDoses.values
+          .where((dose) => dose.isCompleted)
+          .map((dose) => dose.id)
+          .toSet();
+      if (!confirmedIds.containsAll(registeredIds)) {
+        if (mounted) {
+          AppSnackbar.error(
+            context,
+            'El registro antiguo ya contiene dosis guardadas. No se pueden descartar desde el formulario.',
+          );
+        }
+        return;
+      }
       for (final staged in _stagedDoses.values.where((d) => d.isCompleted)) {
-        final isDoseToday =
-            staged.applicationDate.year == now.year &&
-            staged.applicationDate.month == now.month &&
-            staged.applicationDate.day == now.day;
-        final applicationDateIso = isDoseToday
-            ? now.toUtc().toIso8601String()
-            : DateTime(
-                staged.applicationDate.year,
-                staged.applicationDate.month,
-                staged.applicationDate.day,
-                12,
-                0,
-                0,
-              ).toUtc().toIso8601String();
+        // La evidencia ya guardada por una versión anterior es inmutable.
+        if (registeredIds.contains(staged.id)) continue;
+        final applicationDateIso = clinicalInstant(staged.applicationDate, now);
 
         final doseOk = await widget.controller.addDose(
           offline: widget.offline,
@@ -711,7 +802,9 @@ class _NuevaAtencionPageState extends State<NuevaAtencionPage> {
           lotNumber: staged.lotNumber,
           doseId: staged.id,
           lotId: staged.lot?.provisional == false ? staged.lot!.id : null,
-          provisionalLot: staged.lot?.provisional == true ? staged.lot!.toJson() : null,
+          provisionalLot: staged.lot?.provisional == true
+              ? staged.lot!.toJson()
+              : null,
           lotOverrideNote: staged.lotOverrideNote,
           applicationDate: applicationDateIso,
           selectedLaboratoryId: staged.selectedLaboratoryId,
@@ -747,8 +840,10 @@ class _NuevaAtencionPageState extends State<NuevaAtencionPage> {
       );
       if (updatedAttention == null) {
         if (mounted) {
-          AppSnackbar.error(context,
-            widget.controller.error ?? 'No se pudieron guardar los detalles.');
+          AppSnackbar.error(
+            context,
+            widget.controller.error ?? 'No se pudieron guardar los detalles.',
+          );
         }
         return;
       }
@@ -772,6 +867,13 @@ class _NuevaAtencionPageState extends State<NuevaAtencionPage> {
         AppSnackbar.error(
           context,
           widget.controller.error ?? 'No se pudo finalizar la atención.',
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        AppSnackbar.error(
+          context,
+          'No se pudo guardar la atención. El borrador se conserva. $error',
         );
       }
     } finally {
@@ -891,6 +993,15 @@ class _NuevaAtencionPageState extends State<NuevaAtencionPage> {
     );
 
     if (discard == true) {
+      _draftTimer?.cancel();
+      await _draftWrite;
+      try {
+        await widget.controller.discardDraft();
+      } catch (error) {
+        if (mounted) AppSnackbar.error(context, error.toString());
+        return false;
+      }
+      if (!mounted) return false;
       _resetForm();
       widget.onFinished?.call();
       return true;
