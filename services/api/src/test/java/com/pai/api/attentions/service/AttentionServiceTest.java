@@ -60,6 +60,7 @@ class AttentionServiceTest {
   private AuditService audit;
   private ProcessedOperationsService processedOperations;
   private AttentionService service;
+  private AttentionCampaignPolicy campaigns;
 
   @BeforeEach
   void setUp() {
@@ -73,6 +74,9 @@ class AttentionServiceTest {
     processedOperations = mock(ProcessedOperationsService.class);
     IdempotencyCoordinator coordinator = new IdempotencyCoordinator(audit, processedOperations);
     AttentionMapper mapper = new AttentionMapper();
+    campaigns = mock(AttentionCampaignPolicy.class);
+    when(campaigns.resolve(any(), any(), any())).thenAnswer(call ->
+        new AttentionCampaignPolicy.Link(call.getArgument(1), call.getArgument(2), false));
     service = new AttentionService(
         attentions,
         doses,
@@ -84,7 +88,8 @@ class AttentionServiceTest {
         mapper,
         new DoseCommandPayloadFactory(new ObjectMapper()),
         lotPolicy(),
-        mock(DoseLogisticsPolicy.class));
+        mock(DoseLogisticsPolicy.class),
+        campaigns);
   }
 
   private InstitutionEntity institution() {
@@ -172,7 +177,7 @@ class AttentionServiceTest {
     AttentionResponse response = service.create(
         ACTOR_ID,
         OPERATION_ID,
-        new CreateAttentionRequest(patientId, null, "Control", null, null, null, 4.60971, -74.08175));
+        new CreateAttentionRequest(patientId, null, "Control", null, null, null, 4.60971, -74.08175, null, null));
 
     assertThat(response.status()).isEqualTo("DRAFT");
     assertThat(response.consecutive()).isEqualTo(5L);

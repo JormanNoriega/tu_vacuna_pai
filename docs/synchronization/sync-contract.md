@@ -68,6 +68,14 @@ compatibilidad con dispositivos y colas anteriores.
   `FAILED` o `QUARANTINED`. La bandeja de sincronización representa ese estado técnico.
 - El mismo registro está disponible por REST en `POST /attentions/{id}/registration`,
   con `Idempotency-Key` obligatorio.
+- `CreateAttentionRequest` admite `campaignId` y `campaignPlaceId`, opcionales (V49).
+  El servidor **nunca rechaza** la atención por ellos: si no existen en la institución,
+  la guarda sin ese vínculo y deja un aviso para el administrador. Un cliente anterior
+  que no los envía sigue siendo válido, y las colas existentes también.
+- La lista de jornadas (`GET /inventory/my-campaigns`) se descarga al sincronizar y
+  queda aislada por usuario. Si la descarga falla se conserva la última copia.
+- Desplegar la API antes que el móvil: una API anterior ignora esos campos y el vínculo
+  se perdería sin avisar.
 
 ### Compatibilidad y despliegue
 

@@ -15,6 +15,7 @@ const InstitutionsPage = lazy(() => import('../features/admin/InstitutionsPage')
 const GlobalUsersPage = lazy(() => import('../features/admin/GlobalUsersPage').then((m) => ({ default: m.GlobalUsersPage })))
 const InventoryPage = lazy(() => import('../features/inventory/InventoryPage').then((m) => ({ default: m.InventoryPage })))
 const DeliveriesPage = lazy(() => import('../features/inventory/DeliveriesPage').then((m) => ({ default: m.DeliveriesPage })))
+const CampaignDetailPage = lazy(() => import('../features/inventory/campaigns/CampaignDetailPage').then((m) => ({ default: m.CampaignDetailPage })))
 const DeliveryDetailPage = lazy(() => import('../features/inventory/DeliveryDetailPage').then((m) => ({ default: m.DeliveryDetailPage })))
 const LiquidationPrintPage = lazy(() => import('../features/inventory/liquidation/LiquidationPrintPage').then((m) => ({ default: m.LiquidationPrintPage })))
 const DeliveryActPrintPage = lazy(() => import('../features/inventory/custody/DeliveryActPrintPage').then((m) => ({ default: m.DeliveryActPrintPage })))
@@ -53,6 +54,7 @@ export const router = createBrowserRouter([
       { index: true, element: <HomePage /> },
       ...Object.entries(sectionPages).map(([path, node]) => ({ path: path.slice(1), element: page(node) })),
       { path: 'pacientes/:patientId', element: page(<PatientPage />) },
+      { path: 'entregas/jornadas/:campaignId', element: page(<CampaignDetailPage />) },
       { path: 'entregas/:assignmentId', element: page(<DeliveryDetailPage />) },
       { path: '*', element: <FullScreenMessage title="Página no encontrada" /> },
     ],

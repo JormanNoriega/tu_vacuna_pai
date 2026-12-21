@@ -74,6 +74,7 @@ public class AttentionService {
   private final DoseCommandPayloadFactory dosePayloadFactory;
   private final ClinicalLotPolicy clinicalLots;
   private final DoseLogisticsPolicy logistics;
+  private final AttentionCampaignPolicy campaigns;
 
   public AttentionService(
       AttentionRepository attentions,
@@ -86,7 +87,8 @@ public class AttentionService {
       AttentionMapper mapper,
       DoseCommandPayloadFactory dosePayloadFactory,
       ClinicalLotPolicy clinicalLots,
-      DoseLogisticsPolicy logistics) {
+      DoseLogisticsPolicy logistics,
+      AttentionCampaignPolicy campaigns) {
     this.attentions = attentions;
     this.doses = doses;
     this.patientScope = patientScope;
@@ -98,6 +100,7 @@ public class AttentionService {
     this.dosePayloadFactory = dosePayloadFactory;
     this.clinicalLots = clinicalLots;
     this.logistics = logistics;
+    this.campaigns = campaigns;
   }
 
   @Transactional
@@ -147,7 +150,14 @@ public class AttentionService {
               Strings.blankToNull(request.paiwebNotRegisteredReason()),
               now);
           attention.setLocation(request.latitude(), request.longitude());
+          var link = campaigns.resolve(institutionId, request.campaignId(), request.campaignPlaceId());
+          attention.linkCampaign(link.campaignId(), link.placeId());
           attention = attentions.save(attention);
+          if (link.unresolved()) {
+            attentions.flush();
+            campaigns.recordUnresolved(actor.getId(), institutionId, attention.getId(), link,
+                request.campaignId(), request.campaignPlaceId());
+          }
           return new IdempotencyCoordinator.WriteResult<>(attention.getId(), response(attention));
         });
   }

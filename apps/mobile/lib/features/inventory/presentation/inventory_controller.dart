@@ -134,6 +134,17 @@ class InventoryController extends AsyncController {
     }
   });
 
+  /// Jornadas propias con sus cifras (doc 21); null si falla.
+  Future<List<Map<String, dynamic>>?> loadMyCampaigns(
+    String institution,
+  ) async {
+    List<Map<String, dynamic>>? rows;
+    await execute((token) async {
+      rows = await api.inventoryList(token, institution, 'my-campaigns');
+    });
+    return rows;
+  }
+
   /// Liquidaciones propias, de la más reciente a la más antigua (etapa 4).
   List<Map<String, dynamic>> myLiquidations = const [];
 

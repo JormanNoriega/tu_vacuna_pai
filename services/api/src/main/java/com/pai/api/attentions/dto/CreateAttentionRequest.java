@@ -10,7 +10,7 @@ import java.util.UUID;
 /**
  * Creacion de una atencion (nace en {@code DRAFT}). El profesional y la
  * institucion se derivan del actor; el cliente solo indica el paciente y,
- * opcionalmente, la fecha, observaciones y coordenadas geograficas.
+ * opcionalmente, la fecha, observaciones, coordenadas geograficas y la jornada con su lugar.
  */
 public record CreateAttentionRequest(
     @NotNull(message = "El paciente es obligatorio.") UUID patientId,
@@ -33,4 +33,8 @@ public record CreateAttentionRequest(
 
     @DecimalMin(value = "-180.0", message = "La longitud no puede ser menor a -180.0.")
     @DecimalMax(value = "180.0", message = "La longitud no puede superar 180.0.")
-    Double longitude) {}
+    Double longitude,
+
+    UUID campaignId,
+
+    UUID campaignPlaceId) {}

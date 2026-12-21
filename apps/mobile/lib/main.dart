@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'features/inventory/presentation/inventory_controller.dart';
+import 'features/attentions/data/campaign_repository.dart';
 import 'features/inventory/data/clinical_lot_repository.dart';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -68,6 +69,7 @@ Future<void> main() async {
   final localSessionStore = LocalSessionStore(appDatabase);
   final syncOutbox = SyncOutboxRepository(appDatabase);
   final clinicalLots = ClinicalLotRepository(appDatabase, apiClient);
+  final myCampaigns = CampaignRepository(appDatabase, apiClient);
   final catalogRepository = CatalogRepositoryImpl(apiClient, appDatabase);
   final authRepository = SupabaseAuthRepository(
     apiClient,
@@ -89,6 +91,8 @@ Future<void> main() async {
     },
     refreshLocalCatalogs: (token) async {
       await catalogRepository.refreshEffectiveCatalog(token);
+      // No propaga errores: sin jornadas nuevas se conserva la última copia.
+      await myCampaigns.refresh(token);
       await clinicalLots.refresh(token);
     },
   );
@@ -163,6 +167,7 @@ Future<void> main() async {
     listPatientAttentions: ListPatientAttentions(attentionsRepository),
     offlineRepository: clinicalOfflineRepository,
     lotRepository: clinicalLots,
+    campaignRepository: myCampaigns,
   );
   final historyController = HistoryController(
     sessionManager: sessionManager,

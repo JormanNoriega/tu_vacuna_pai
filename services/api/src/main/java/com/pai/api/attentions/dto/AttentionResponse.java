@@ -19,6 +19,8 @@ public record AttentionResponse(
     String paiwebNotRegisteredReason,
     Double latitude,
     Double longitude,
+    UUID campaignId,
+    UUID campaignPlaceId,
     long version,
     Instant createdAt,
     Instant updatedAt,

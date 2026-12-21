@@ -228,6 +228,10 @@ Diseño e implementación en el [doc 20](20-diseno-etapa-4-liquidacion.md#15-imp
 | — | Liquidación por vacunador: conteo físico con corte exacto, diferencias con motivo, ajustes en el libro y acta. Los multidosis quedan como evidencia, sin diferencia, hasta definir sus reglas. |
 | — | La cuarentena en campo ya tiene destino: el depósito la recibe físicamente. |
 
+### Estado tras la etapa 5 (2026-12-21)
+
+La atención puede indicar su jornada y su lugar, también sin conexión, y nunca se rechaza por ellos. La jornada tiene lugares con municipio oficial, progreso, avisos y estado de cuentas. El mapa muestra los lugares, no las atenciones. Detalle en el [doc 21](21-diseno-etapa-5-jornadas-territorio.md) §16.
+
 ---
 
 ## 9. Riesgos de sincronización offline

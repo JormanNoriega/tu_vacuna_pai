@@ -8,6 +8,7 @@ import 'delivery_form_page.dart';
 import 'delivery_detail_page.dart';
 import 'delivery_ui.dart';
 import 'custody_page.dart';
+import 'my_campaigns_page.dart';
 import 'my_custody_page.dart';
 import 'my_liquidation_page.dart' show PendingOperations;
 import 'custody_event_form_page.dart';
@@ -528,6 +529,36 @@ class _InventoryPageState extends State<InventoryPage> {
                         institutionId: widget.institutionId,
                         online: widget.online,
                         pendingOperations: widget.pendingOperations,
+                      ),
+                    ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            elevation: 0,
+            margin: EdgeInsets.zero,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: const BorderSide(color: Color(0xFFE2E8F0)),
+            ),
+            child: ListTile(
+              key: const Key('my-campaigns-entry'),
+              leading: const Icon(
+                Icons.event_available_outlined,
+                color: Color(0xFF2563EB),
+              ),
+              title: const Text(
+                'Mis jornadas',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+              subtitle: const Text('Lugares a tu cargo y lo que has registrado'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: _blocked
+                  ? null
+                  : () => _open(
+                      MyCampaignsPage(
+                        controller: widget.controller,
+                        institutionId: widget.institutionId,
                       ),
                     ),
             ),

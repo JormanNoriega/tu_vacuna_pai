@@ -22,7 +22,8 @@ class InventoryApiFeatureFlagsTest {
   @Configuration
   @EnableMethodSecurity
   @Import({InventoryController.class, CampaignController.class, CustodyEventController.class,
-      InstallationReservationController.class, InstallationKeyController.class, CustodyWorkflowController.class, CustodyController.class})
+      InstallationReservationController.class, InstallationKeyController.class, CustodyWorkflowController.class, CustodyController.class,
+      CampaignPlanController.class})
   static class Config {
     @Bean InventoryService inventoryService() { return mock(InventoryService.class); }
     @Bean com.pai.api.inventory.service.CustodyEventWorkflow custodyEventWorkflow() {
@@ -41,6 +42,18 @@ class InventoryApiFeatureFlagsTest {
       return mock(com.pai.api.inventory.service.CustodyWorkflowService.class);
     }
     @Bean CampaignService campaignService() { return mock(CampaignService.class); }
+    @Bean com.pai.api.inventory.service.PlaceService placeService() {
+      return mock(com.pai.api.inventory.service.PlaceService.class);
+    }
+    @Bean com.pai.api.inventory.service.CampaignPlanService campaignPlanService() {
+      return mock(com.pai.api.inventory.service.CampaignPlanService.class);
+    }
+    @Bean com.pai.api.inventory.service.CampaignProgressService campaignProgressService() {
+      return mock(com.pai.api.inventory.service.CampaignProgressService.class);
+    }
+    @Bean com.pai.api.inventory.service.AttentionCampaignService attentionCampaignService() {
+      return mock(com.pai.api.inventory.service.AttentionCampaignService.class);
+    }
     @Bean CustodyEventService custodyEventService() { return mock(CustodyEventService.class); }
     @Bean InstallationReservationService reservationService() { return mock(InstallationReservationService.class); }
     @Bean InstallationKeyService keyService() { return mock(InstallationKeyService.class); }
@@ -60,6 +73,7 @@ class InventoryApiFeatureFlagsTest {
     runner().run(context -> {
       assertThat(context).doesNotHaveBean(InventoryController.class);
       assertThat(context).doesNotHaveBean(CampaignController.class);
+      assertThat(context).doesNotHaveBean(CampaignPlanController.class);
       assertThat(context).doesNotHaveBean(CustodyEventController.class);
       assertThat(context).doesNotHaveBean(CustodyController.class);
       assertThat(context).doesNotHaveBean(CustodyWorkflowController.class);

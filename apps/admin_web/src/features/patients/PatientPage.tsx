@@ -7,6 +7,7 @@ import { Dialog } from '../../components/Dialog'
 import { PageHeader } from '../../components/PageHeader'
 import { Card, CardHeader, EmptyState, ErrorBanner, StatusBadge, Table } from '../../components/ui'
 import { formatDate, formatDateTime } from '../../lib/dates'
+import { AttentionCampaignPanel } from '../inventory/campaigns/AttentionCampaignPanel'
 import { useDepartments, useMunicipalities, usePatient, usePatientAttentions, type Patient } from './api'
 import { genderLabel, normalizeGender } from './gender'
 import { AddressForm, ContactForm, DemographicsForm, HistoriesForm } from './PatientForms'
@@ -24,6 +25,10 @@ export function PatientPage() {
   const patient = usePatient(patientId)
   const attentions = usePatientAttentions(patientId)
   const [editing, setEditing] = useState<Editing>(null)
+  // Jornada de una atención: también permite corregir las que quedaron sin jornada.
+  const [campaignOf, setCampaignOf] = useState<string | null>(null)
+  const institutionId = me.institution?.id
+  const canSeeCampaign = Boolean(institutionId) && hasPermission(me, 'INVENTORY_READ') && hasPermission(me, 'ATTENTION_READ')
   const p = patient.data
 
   const fullName = p ? [p.firstName, p.secondName, p.lastName, p.secondLastName].filter(Boolean).join(' ') : 'Paciente'
@@ -126,7 +131,7 @@ export function PatientPage() {
                 <div className="p-4"><ErrorBanner message="No se pudieron cargar las atenciones." onRetry={() => void attentions.refetch()} /></div>
               ) : (
                 <>
-                  <Table head={['Fecha', 'Biológico', 'Dosis', 'Lote', 'Atención', 'Dosis']}>
+                  <Table head={['Fecha', 'Biológico', 'Dosis', 'Lote', 'Atención', 'Dosis', ...(canSeeCampaign ? [''] : [])]}>
                     {(attentions.data ?? []).flatMap((a) =>
                       (a.doses ?? []).map((d) => (
                         <tr key={d.id}>
@@ -136,6 +141,7 @@ export function PatientPage() {
                           <td className="px-3 py-2 font-mono text-[13px]">{d.lotNumber ?? '—'}</td>
                           <td className="px-3 py-2"><StatusBadge status={a.status} /></td>
                           <td className="px-3 py-2"><StatusBadge status={d.status} /></td>
+                          {canSeeCampaign && <td className="px-3 py-2 text-right"><Button variant="secondary" onClick={() => setCampaignOf(a.id ?? null)}>Jornada</Button></td>}
                         </tr>
                       )),
                     )}
@@ -148,6 +154,11 @@ export function PatientPage() {
           </div>
         </div>
       )}
+      <Dialog open={campaignOf !== null} onClose={() => setCampaignOf(null)} title="Jornada de la atención">
+        {campaignOf && institutionId && (
+          <AttentionCampaignPanel institutionId={institutionId} attentionId={campaignOf} canWrite={hasPermission(me, 'INVENTORY_WRITE')} onClose={() => setCampaignOf(null)} />
+        )}
+      </Dialog>
 
       {p && (
         <Dialog open={editing !== null} onClose={() => setEditing(null)} title={dialogTitle(editing)}>

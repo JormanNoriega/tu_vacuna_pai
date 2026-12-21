@@ -13,6 +13,7 @@ import '../../patients/domain/entities/new_patient.dart';
 import '../../patients/domain/entities/patient.dart';
 import '../../patients/domain/use_cases/create_patient.dart';
 import '../../patients/domain/use_cases/search_patient.dart';
+import '../data/campaign_repository.dart';
 import '../domain/entities/attention.dart';
 import '../domain/entities/attention_registration.dart';
 import '../domain/use_cases/attentions_use_cases.dart';
@@ -44,6 +45,7 @@ class AttentionController extends AsyncController {
     this.listPatientAttentions,
     this.offlineRepository,
     this.lotRepository,
+    this.campaignRepository,
     this.registerAttention,
   });
 
@@ -67,6 +69,9 @@ class AttentionController extends AsyncController {
   /// el flujo opera solo online.
   final ClinicalOfflineRepository? offlineRepository;
   final ClinicalLotRepository? lotRepository;
+
+  /// Jornadas del vacunador. Null en tests/demos: la atención va sin jornada.
+  final CampaignRepository? campaignRepository;
   final RegisterAttention? registerAttention;
   String _registrationId = uuidV4();
 

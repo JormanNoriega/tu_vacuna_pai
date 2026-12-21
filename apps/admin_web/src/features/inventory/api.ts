@@ -7,6 +7,7 @@ import type {
   Lot, Movement, Participant, PendingClinicalLot, PendingFollowUp, QuarantinedReturn,
   Custody, CustodyAdoption, CustodyMovement, DeliveryAct, PendingHistorical,
   ConsumptionActivation, DoseReconciliation,
+  AttentionCampaign, CampaignAttention, CampaignDetail, CampaignNotice, Place,
   Liquidation, LiquidationSheet, LiquidationSummary, LiquidationVaccinator, UnexplainedDifference,
 } from './types'
 
@@ -125,13 +126,29 @@ export const useLiquidationSheet = (i: string, vaccinatorId: string) =>
     unwrap<LiquidationSheet>(api.GET('/institutions/{institutionId}/inventory/liquidations/sheet',
       { params: { path: { institutionId: i }, query: { vaccinatorId } } })))
 
+// Jornadas y territorio (etapa 5).
+const PJ = (institutionId: string, campaignId: string) => ({ params: { path: { institutionId, campaignId } } })
+export const usePlaces = (i: string) =>
+  useInv(i, ['places'], () => unwrap<Place[]>(api.GET('/institutions/{institutionId}/inventory/places', P(i))))
+export const useCampaignDetail = (i: string, campaignId: string) =>
+  useInv(i, ['campaigns', campaignId], () =>
+    unwrap<CampaignDetail>(api.GET('/institutions/{institutionId}/inventory/campaigns/{campaignId}', PJ(i, campaignId))))
+export const useCampaignAttentions = (i: string, campaignId: string) =>
+  useInv(i, ['campaigns', campaignId, 'attentions'], () =>
+    unwrap<CampaignAttention[]>(api.GET('/institutions/{institutionId}/inventory/campaigns/{campaignId}/attentions', PJ(i, campaignId))))
+export const useCampaignNotices = (i: string) =>
+  useInv(i, ['campaign-notices'], () => unwrap<CampaignNotice[]>(api.GET('/institutions/{institutionId}/inventory/campaign-notices', P(i))))
+export const useAttentionCampaign = (i: string, attentionId: string) =>
+  useInv(i, ['attention-campaigns', attentionId], () =>
+    unwrap<AttentionCampaign>(api.GET('/institutions/{institutionId}/inventory/attention-campaigns/{attentionId}', { params: { path: { institutionId: i, attentionId } } })))
+
 /**
  * Escritura de inventario. El cuerpo lleva su propio UUID (id/movementId/operationId)
  * generado una vez por formulario: un reintento tras un 5xx reutiliza el mismo
  * identificador y el backend no duplica el registro. Los cuerpos están descritos
  * en openapi.yaml (`Inv*Request`).
  */
-export function useInvPost<TBody>(institutionId: string, method: 'POST' | 'PUT' = 'POST') {
+export function useInvPost<TBody>(institutionId: string, method: 'POST' | 'PUT' | 'DELETE' = 'POST') {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: ({ resource, body }: { resource: string; body: TBody }) =>

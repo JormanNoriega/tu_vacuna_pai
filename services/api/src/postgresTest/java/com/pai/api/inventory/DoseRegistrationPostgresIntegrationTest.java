@@ -190,7 +190,8 @@ class DoseRegistrationPostgresIntegrationTest {
     var service = transactional(new AttentionService(repositories.getRepository(AttentionRepository.class),
         repositories.getRepository(AppliedDoseRepository.class), patients, catalog, identity, scope,
         new IdempotencyCoordinator(audit, processed), new AttentionMapper(), new DoseCommandPayloadFactory(mapper),
-        new ClinicalLotService(db, identity, scope), consumption));
+        new ClinicalLotService(db, identity, scope), consumption,
+        new com.pai.api.inventory.service.AttentionCampaignService(db, guard, scope)));
     var registrations = transactional(new AttentionRegistrationService(service,
         new IdempotencyCoordinator(audit, processed), identity, scope,
         Validation.buildDefaultValidatorFactory().getValidator()));
@@ -303,6 +304,69 @@ class DoseRegistrationPostgresIntegrationTest {
     assertThat(sync.push(user, new SyncPushRequest(List.of(new SyncOperation(id,
         "REGISTER_ATTENTION", id, changed, List.of())))).rejected()).hasSize(1);
     assertThat(held(lot)).isEqualTo(1);
+  }
+
+  private UUID campaign(String status) {
+    UUID id = UUID.randomUUID();
+    db.update("INSERT INTO app.inventory_campaigns (id, institution_id, name, location, starts_on, ends_on, status, "
+        + "created_by, finished_by, finished_at) VALUES (?, ?, 'Jornada', 'Sede', current_date, current_date, ?, ?, ?, ?)",
+        id, institution, status, user, status.equals("FINISHED") ? user : null,
+        status.equals("FINISHED") ? java.sql.Timestamp.from(Instant.now()) : null);
+    return id;
+  }
+
+  @SuppressWarnings("unchecked")
+  private static SyncOperation withCampaign(SyncOperation operation, UUID campaign, UUID place) {
+    var payload = new HashMap<>(operation.payload());
+    var data = new HashMap<>((Map<String, Object>) payload.get("attention"));
+    data.put("campaignId", campaign.toString());
+    if (place != null) data.put("campaignPlaceId", place.toString());
+    payload.put("attention", data);
+    return new SyncOperation(operation.operationId(), operation.commandType(), operation.aggregateId(), payload, List.of());
+  }
+
+  @Test
+  void theCampaignNeverRejectsAnAttentionNorChangesItsConsumption() {
+    UUID lot = custody(8, 1, LocalDate.now().plusYears(1));
+    consumption.activate(user, institution, null);
+    UUID finished = campaign("FINISHED"), unknown = UUID.randomUUID();
+    UUID late = UUID.randomUUID(), lost = UUID.randomUUID(), wrongPlace = UUID.randomUUID();
+    var operations = List.of(
+        withCampaign(registration(late, lot, UUID.randomUUID(), UUID.randomUUID()), finished, null),
+        withCampaign(registration(lost, lot, UUID.randomUUID(), UUID.randomUUID()), unknown, UUID.randomUUID()),
+        withCampaign(registration(wrongPlace, lot, UUID.randomUUID(), UUID.randomUUID()), finished, UUID.randomUUID()));
+    for (var operation : operations) {
+      push(operation);
+      push(operation);
+    }
+    assertThat(held(lot)).isEqualTo(2);
+    assertThat(campaignOf(late)).isEqualTo(finished);
+    assertThat(campaignOf(lost)).isNull();
+    assertThat(campaignOf(wrongPlace)).isEqualTo(finished);
+    assertThat(db.queryForList("SELECT attention_id FROM app.attention_campaign_changes WHERE institution_id = ? "
+        + "AND kind = 'UNRESOLVED'", UUID.class, institution)).containsExactlyInAnyOrder(lost, wrongPlace);
+  }
+
+  private UUID campaignOf(UUID attentionId) {
+    return db.queryForObject("SELECT campaign_id FROM app.attentions WHERE id = ?", UUID.class, attentionId);
+  }
+
+  @Test
+  void restReturnsTheCampaignAndCancellingKeepsACorrection() throws Exception {
+    UUID lot = custody(3, 1, LocalDate.now().plusYears(1));
+    UUID first = campaign("ACTIVE"), second = campaign("ACTIVE"), id = UUID.randomUUID();
+    var operation = withCampaign(registration(id, lot, UUID.randomUUID(), UUID.randomUUID()), first, null);
+    rest.perform(post("/api/v1/attentions/{id}/registration", id).principal(auth)
+            .header("Idempotency-Key", id.toString()).contentType(MediaType.APPLICATION_JSON)
+            .content(JsonMapper.builder().build().writeValueAsString(operation.payload())))
+        .andExpect(status().isCreated())
+        .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.campaignId")
+            .value(first.toString()));
+    // La entidad no reescribe la jornada: una anulación posterior conserva la corrección administrativa.
+    db.update("UPDATE app.attentions SET campaign_id = ? WHERE id = ?", second, id);
+    rest.perform(post("/api/v1/attentions/{id}/cancel", id).principal(auth)
+        .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"Error\"}")).andExpect(status().isOk());
+    assertThat(campaignOf(id)).isEqualTo(second);
   }
 
   @Test

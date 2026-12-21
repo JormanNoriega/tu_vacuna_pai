@@ -3184,6 +3184,553 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/institutions/{institutionId}/inventory/campaigns/{campaignId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Jornada con su progreso, equipo, lugares y avisos (INVENTORY_READ) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                    campaignId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvCampaignDetail"];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        /** Crea la jornada con ese id o la edita si sigue activa (INVENTORY_WRITE) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                    campaignId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["InvCampaignPlanRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                /** @description Conflicto con datos existentes */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/institutions/{institutionId}/inventory/campaigns/{campaignId}/attentions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Atenciones de la jornada, sin datos del paciente (INVENTORY_READ y ATTENTION_READ) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                    campaignId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvCampaignAttention"][];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/institutions/{institutionId}/inventory/campaigns/{campaignId}/participants/{vaccinatorId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Incluye al vacunador y fija los lugares que cubre (INVENTORY_WRITE) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                    campaignId: string;
+                    vaccinatorId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["InvCampaignCoverageRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                /** @description Conflicto con datos existentes */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Retira a un integrante sin entregas, atenciones ni liquidaciones en la jornada (INVENTORY_WRITE) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                    campaignId: string;
+                    vaccinatorId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/institutions/{institutionId}/inventory/campaign-notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Atenciones cuya jornada no se pudo reconocer (INVENTORY_READ) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvCampaignNotice"][];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/institutions/{institutionId}/inventory/attention-campaigns/{attentionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Jornada de una atención y su historial (INVENTORY_READ y ATTENTION_READ) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                    attentionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvAttentionCampaign"];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        /** Corrige la jornada de una atención con motivo (INVENTORY_WRITE y ATTENTION_READ). Idempotente por id */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                    attentionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["InvAttentionCampaignRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvAttentionCampaign"];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                /** @description Conflicto con datos existentes */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/institutions/{institutionId}/inventory/my-campaigns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Jornadas propias, activas o finalizadas hace menos de 30 días, con las cifras propias (ATTENTION_CREATE) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvMyCampaign"][];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/institutions/{institutionId}/inventory/places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lugares de la institución (INVENTORY_READ) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvPlace"][];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/institutions/{institutionId}/inventory/places/{placeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Crea el lugar con ese id o lo actualiza (INVENTORY_WRITE) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                    placeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["InvPlaceRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvPlace"];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                /** @description Conflicto con datos existentes */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/institutions/{institutionId}/inventory/custody-events": {
         parameters: {
             query?: never;
@@ -6688,6 +7235,16 @@ export interface components {
             latitude?: number | null;
             /** Format: double */
             longitude?: number | null;
+            /**
+             * Format: uuid
+             * @description Jornada; nunca es motivo para rechazar la atención
+             */
+            campaignId?: string | null;
+            /**
+             * Format: uuid
+             * @description Lugar de la jornada
+             */
+            campaignPlaceId?: string | null;
         };
         UpdateAttentionRequest: {
             /** Format: date-time */
@@ -6731,6 +7288,16 @@ export interface components {
             latitude?: number | null;
             /** Format: double */
             longitude?: number | null;
+            /**
+             * Format: uuid
+             * @description Jornada; nunca es motivo para rechazar la atención
+             */
+            campaignId?: string | null;
+            /**
+             * Format: uuid
+             * @description Lugar de la jornada
+             */
+            campaignPlaceId?: string | null;
             /** Format: int64 */
             version?: number;
             /** Format: date-time */
@@ -7867,6 +8434,263 @@ export interface components {
             /** Format: date */
             endsOn: string;
             status: string;
+        };
+        InvPlace: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            departmentId: string;
+            departmentName: string;
+            /** Format: uuid */
+            municipalityId: string;
+            municipalityName: string;
+            /** @enum {string} */
+            kind: "VEREDA" | "CORREGIMIENTO" | "BARRIO" | "PUESTO" | "OTRO";
+            name: string;
+            officialCode: string | null;
+            /** Format: double */
+            latitude: number | null;
+            /** Format: double */
+            longitude: number | null;
+            active: boolean;
+            used: boolean;
+        };
+        InvPlaceRequest: {
+            /** Format: uuid */
+            municipalityId: string;
+            /** @enum {string} */
+            kind: "VEREDA" | "CORREGIMIENTO" | "BARRIO" | "PUESTO" | "OTRO";
+            name: string;
+            officialCode?: string | null;
+            /**
+             * Format: double
+             * @description Punto de referencia; va con longitude
+             */
+            latitude?: number | null;
+            /** Format: double */
+            longitude?: number | null;
+            active: boolean;
+        };
+        InvCampaignPlanRequest: {
+            name: string;
+            /** @description Sin texto se arma con los lugares */
+            location?: string | null;
+            /** Format: date */
+            startsOn: string;
+            /** Format: date */
+            endsOn: string;
+            goalPeople?: number | null;
+            placeIds?: string[];
+        };
+        InvCampaignCoverageRequest: {
+            placeIds: string[];
+        };
+        InvCampaignTotals: {
+            /** Format: int64 */
+            attentions: number;
+            /** Format: int64 */
+            people: number;
+            /** Format: int64 */
+            doses: number;
+            deliveredVials: number;
+            receivedVials: number;
+            /**
+             * Format: int64
+             * @description Nulo = la institución aún no activa el consumo
+             */
+            consumedVials: number | null;
+            /** Format: int64 */
+            pendingIncidents: number;
+            /** Format: int64 */
+            dosesWithoutEffect: number;
+            /** Format: int64 */
+            multidosePending: number;
+        };
+        InvCampaignPlace: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @enum {string} */
+            kind: "VEREDA" | "CORREGIMIENTO" | "BARRIO" | "PUESTO" | "OTRO";
+            municipalityName: string;
+            departmentName: string;
+            /** Format: double */
+            latitude: number | null;
+            /** Format: double */
+            longitude: number | null;
+            active: boolean;
+            vaccinatorIds: string[];
+            /** Format: int64 */
+            attentions: number;
+            /** Format: int64 */
+            people: number;
+            /** Format: int64 */
+            doses: number;
+        };
+        InvCampaignMember: {
+            /** Format: uuid */
+            vaccinatorId: string;
+            name: string;
+            /** @description Falso = registró atenciones sin estar en el equipo */
+            inTeam: boolean;
+            placeIds: string[];
+            /** Format: int64 */
+            attentions: number;
+            /** Format: int64 */
+            people: number;
+            /** Format: int64 */
+            doses: number;
+            /** Format: date-time */
+            lastRecordAt: string | null;
+            deliveredVials: number;
+            receivedVials: number;
+            pendingReceipt: boolean;
+            /** Format: int64 */
+            liquidationNumber: number | null;
+            /** Format: uuid */
+            liquidationId: string | null;
+            /** @enum {string} */
+            accounts: "NOT_NEEDED" | "PENDING" | "REVIEWED" | "OUTDATED";
+            removable: boolean;
+        };
+        InvCampaignDay: {
+            /** Format: date */
+            day: string;
+            /** Format: int64 */
+            attentions: number;
+            /** Format: int64 */
+            doses: number;
+        };
+        InvCampaignVaccine: {
+            vaccineName: string;
+            /** Format: int64 */
+            doses: number;
+        };
+        InvCampaignNotice: {
+            /** Format: uuid */
+            attentionId: string;
+            /** Format: int64 */
+            consecutive: number | null;
+            /** Format: date-time */
+            attentionDate: string;
+            vaccinatorName: string;
+            /** @enum {string} */
+            kind: "LATE" | "OUT_OF_DATES" | "NOT_IN_TEAM" | "UNKNOWN_PLACE" | "UNKNOWN_CAMPAIGN";
+        };
+        InvCampaignDetail: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            location: string;
+            /** Format: date */
+            startsOn: string;
+            /** Format: date */
+            endsOn: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "FINISHED";
+            goalPeople: number | null;
+            /** Format: date-time */
+            finishedAt: string | null;
+            finishedByName: string | null;
+            /** @enum {string} */
+            accounts: "OPEN" | "PENDING" | "REVIEWED" | "OUTDATED";
+            /** Format: date-time */
+            lastRecordAt: string | null;
+            totals: components["schemas"]["InvCampaignTotals"];
+            places: components["schemas"]["InvCampaignPlace"][];
+            team: components["schemas"]["InvCampaignMember"][];
+            days: components["schemas"]["InvCampaignDay"][];
+            vaccines: components["schemas"]["InvCampaignVaccine"][];
+            /**
+             * Format: int64
+             * @description Total; notices trae los más recientes
+             */
+            noticeCount: number;
+            notices: components["schemas"]["InvCampaignNotice"][];
+        };
+        InvCampaignAttention: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            consecutive: number | null;
+            /** Format: date-time */
+            attentionDate: string;
+            /** Format: date-time */
+            recordedAt: string;
+            /** Format: uuid */
+            vaccinatorId: string;
+            vaccinatorName: string;
+            /** Format: uuid */
+            placeId: string | null;
+            placeName: string | null;
+            /** Format: int64 */
+            doses: number;
+            status: string;
+        };
+        InvAttentionCampaignRequest: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Ausente = quitar la jornada
+             */
+            campaignId?: string | null;
+            /** Format: uuid */
+            placeId?: string | null;
+            note: string;
+        };
+        InvAttentionCampaignChange: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "CORRECTION" | "UNRESOLVED";
+            previousCampaignName: string | null;
+            previousPlaceName: string | null;
+            campaignName: string | null;
+            placeName: string | null;
+            note: string;
+            recordedByName: string;
+            /** Format: date-time */
+            recordedAt: string;
+        };
+        InvAttentionCampaign: {
+            /** Format: uuid */
+            attentionId: string;
+            /** Format: uuid */
+            campaignId: string | null;
+            campaignName: string | null;
+            /** Format: uuid */
+            placeId: string | null;
+            placeName: string | null;
+            changes: components["schemas"]["InvAttentionCampaignChange"][];
+        };
+        InvMyCampaignPlace: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @enum {string} */
+            kind: "VEREDA" | "CORREGIMIENTO" | "BARRIO" | "PUESTO" | "OTRO";
+            municipalityName: string;
+            /** @description Asignado al vacunador */
+            mine: boolean;
+        };
+        InvMyCampaign: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: date */
+            startsOn: string;
+            /** Format: date */
+            endsOn: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "FINISHED";
+            places: components["schemas"]["InvMyCampaignPlace"][];
+            /** Format: int64 */
+            attentions: number;
+            /** Format: int64 */
+            people: number;
+            /** Format: int64 */
+            doses: number;
         };
         InvParticipant: {
             /** Format: uuid */

@@ -58,6 +58,8 @@ void main() {
       final details = {
         'patientId': 'patient',
         'attentionDate': '2026-12-20T12:00:00Z',
+        'campaignId': 'campaign',
+        'campaignPlaceId': 'place',
       };
       final doses = [registrationDose('one'), registrationDose('two')];
       for (var i = 0; i < 2; i++) {
@@ -74,6 +76,14 @@ void main() {
       expect(
         pending.single.operation.commandType,
         SyncCommandType.registerAttention,
+      );
+      // La jornada y el lugar elegidos sin conexión viajan con la atención.
+      expect(
+        pending.single.operation.payload['attention'],
+        allOf(
+          containsPair('campaignId', 'campaign'),
+          containsPair('campaignPlaceId', 'place'),
+        ),
       );
       expect(await clinical.loadDraft(), isEmpty);
       await expectLater(

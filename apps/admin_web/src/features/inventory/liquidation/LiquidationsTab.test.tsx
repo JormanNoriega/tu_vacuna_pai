@@ -2,7 +2,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { CampaignsTab } from '../CampaignsTab'
 import { LiquidationsTab } from './LiquidationsTab'
 
 // La API se sustituye en `fetch`: rutas y cuerpos pasan por el cliente real.
@@ -161,19 +160,4 @@ it('el conteo presencial envía todos los lotes, con evidencia solo en multidosi
     id: expect.any(String), vaccinatorId: 'u1', campaignId: 'j1', note: 'En la sede',
     lines: [{ custodyId: 'c1', closedVials: 0 }, { custodyId: 'c2', closedVials: 3, openVials: 1, exhaustedVials: 0, discardedVials: 0, discardedDoses: 0 }],
   } })
-})
-
-it('finalizar una jornada avisa quién no ha liquidado, sin bloquear', async () => {
-  server.get = {
-    campaigns: [{ id: 'j1', name: 'Vereda Alta', location: 'Alta', startsOn: '2026-12-01', endsOn: '2026-12-20', status: 'ACTIVE' }],
-    'campaigns/j1/participants': [{ id: 'u1', name: 'Vacunadora Uno' }, { id: 'u2', name: 'Vacunador Dos' }],
-    liquidations: [{ ...liquidation({ status: 'CLOSED' }), campaignId: 'j1' }],
-  }
-  show(<CampaignsTab institutionId="i1" canWrite />)
-  await userEvent.click(await screen.findByRole('button', { name: 'Finalizar' }))
-  const dialog = within(await screen.findByRole('dialog'))
-  expect(await dialog.findByText(/sin liquidación cerrada/)).toHaveTextContent('Vacunador Dos')
-  expect(dialog.getByText(/sin liquidación cerrada/)).not.toHaveTextContent('Vacunadora Uno')
-  await userEvent.click(dialog.getByRole('button', { name: 'Finalizar jornada' }))
-  await waitFor(() => expect(server.sent[0]?.path).toBe('campaigns/j1/finish'))
 })

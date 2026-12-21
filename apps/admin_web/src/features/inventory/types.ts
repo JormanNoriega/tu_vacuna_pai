@@ -13,6 +13,16 @@ export type DifferenceResolution = Schemas['InvDifferenceResolution']
 export type DepotRegularization = Schemas['InvDepotRegularization']
 export type Campaign = Schemas['InvCampaign']
 export type Participant = Schemas['InvParticipant']
+
+// Jornadas y territorio (etapa 5, doc 21).
+export type Place = Schemas['InvPlace']
+export type PlaceKind = Place['kind']
+export type CampaignDetail = Schemas['InvCampaignDetail']
+export type CampaignMember = Schemas['InvCampaignMember']
+export type CampaignNotice = Schemas['InvCampaignNotice']
+export type CampaignAttention = Schemas['InvCampaignAttention']
+export type AttentionCampaign = Schemas['InvAttentionCampaign']
+
 export type PendingClinicalLot = Schemas['InvPendingClinicalLot']
 export type CustodyEvent = Schemas['InvCustodyEvent']
 export type CustodyCount = Schemas['InvCustodyCount']

@@ -23,7 +23,9 @@ class CreateAttentionRequestValidationTest {
         null,
         null,
         latitude,
-        longitude);
+        longitude,
+        null,
+        null);
   }
 
   private static Set<String> violations(CreateAttentionRequest request) {

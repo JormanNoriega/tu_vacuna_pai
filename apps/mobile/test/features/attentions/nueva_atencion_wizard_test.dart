@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:tu_vacuna_pai/features/inventory/data/clinical_lot_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tu_vacuna_pai/core/auth/offline_access.dart';
+import 'package:tu_vacuna_pai/features/attentions/data/campaign_repository.dart';
 import 'package:tu_vacuna_pai/features/attentions/domain/entities/attention.dart';
 import 'package:tu_vacuna_pai/features/attentions/domain/repositories/attentions_repository.dart';
 import 'package:tu_vacuna_pai/features/attentions/domain/repositories/attention_registration_repository.dart';
@@ -67,6 +68,7 @@ void main() {
   late _FakeAttentionsRepository attentionsRepo;
   late _FakeCatalogRepository catalogRepo;
   late AttentionController controller;
+  late _FakeCampaigns campaigns;
 
   final user = AuthUser(
     id: 'usr-1',
@@ -92,6 +94,7 @@ void main() {
     patientsRepo = _FakePatientsRepository();
     attentionsRepo = _FakeAttentionsRepository();
     catalogRepo = _FakeCatalogRepository();
+    campaigns = _FakeCampaigns();
 
     controller = AttentionController(
       sessionManager: FakeSessionManager('token-123'),
@@ -111,6 +114,7 @@ void main() {
       cancelAttention: CancelAttention(attentionsRepo),
       cancelDose: CancelDose(attentionsRepo),
       lotRepository: _FakeLots(),
+      campaignRepository: campaigns,
     );
   });
 
@@ -552,9 +556,77 @@ void main() {
         // En la revisión debe aparecer la vacuna BCG con su dosis confirmada y el lote ingresado
         expect(find.text('BCG - Única'), findsOneWidget);
         expect(find.text('LOT-12345'), findsOneWidget);
+
+        // Sin jornadas no se pregunta nada ni viaja el campo.
+        expect(find.byKey(const Key('campaign-choice')), findsNothing);
+
+        // Llega una jornada mientras se revisa: hay que indicarlo antes de guardar.
+        campaigns.receive([_campaign()]);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Confirmar Atención'));
+        await tester.pumpAndSettle();
+        expect(attentionsRepo.registrations, 0);
+        expect(find.text('¿A qué jornada pertenece?'), findsOneWidget);
+        // Nada preseleccionado, aunque haya una sola jornada.
+        expect(
+          tester
+              .widget<FilledButton>(
+                find.widgetWithText(FilledButton, 'Confirmar'),
+              )
+              .onPressed,
+          isNull,
+        );
+        await tester.tap(find.text('Jornada rural'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Confirmar'));
+        await tester.pumpAndSettle();
+        expect(attentionsRepo.registrations, 1);
+        expect(attentionsRepo.lastAttention!['campaignId'], 'c1');
+        // Propone el único lugar asignado al vacunador.
+        expect(attentionsRepo.lastAttention!['campaignPlaceId'], 'p2');
+        // La siguiente atención conserva la elección, visible y modificable.
+        expect(find.text('Jornada rural · El Salado'), findsOneWidget);
       },
     );
   });
+}
+
+VaccinatorCampaign _campaign() {
+  String iso(DateTime day) => day.toIso8601String().substring(0, 10);
+  final today = DateTime.now();
+  return VaccinatorCampaign(
+    id: 'c1',
+    name: 'Jornada rural',
+    startsOn: iso(today),
+    endsOn: iso(today),
+    status: 'ACTIVE',
+    places: const [
+      CampaignPlace(id: 'p1', name: 'La Unión'),
+      CampaignPlace(id: 'p2', name: 'El Salado', mine: true),
+    ],
+  );
+}
+
+class _FakeCampaigns extends ChangeNotifier implements CampaignRepository {
+  List<VaccinatorCampaign> campaigns = const [];
+  CampaignChoice? remembered;
+
+  void receive(List<VaccinatorCampaign> rows) {
+    campaigns = rows;
+    notifyListeners();
+  }
+
+  @override
+  Future<List<VaccinatorCampaign>> list() async => campaigns;
+
+  @override
+  Future<CampaignChoice?> choice() async => remembered;
+
+  @override
+  Future<void> remember(CampaignChoice choice) async => remembered = choice;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _FakeLots implements ClinicalLotRepository {
@@ -627,6 +699,7 @@ class _FakePatientsRepository implements PatientsRepository {
 class _FakeAttentionsRepository
     implements AttentionsRepository, AttentionRegistrationRepository {
   int registrations = 0;
+  Map<String, dynamic>? lastAttention;
   int partialCreations = 0;
 
   @override
@@ -637,6 +710,7 @@ class _FakeAttentionsRepository
   ) async {
     registrations++;
     expect(payload['doses'], isNotEmpty);
+    lastAttention = payload['attention'] as Map<String, dynamic>;
     return Attention(
       id: id,
       patientId: (payload['attention'] as Map)['patientId'] as String,

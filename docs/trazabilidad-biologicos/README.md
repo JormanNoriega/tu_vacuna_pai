@@ -23,6 +23,7 @@
 14. [Diseño funcional e implementación: custodia consolidada por vacunador y lote](18-diseno-etapa-2-custodia.md).
 15. [Diseño funcional e implementación: consumo de dosis en la atención](19-diseno-etapa-3-consumo.md).
 16. [Diseño funcional e implementación: liquidación de la custodia](20-diseno-etapa-4-liquidacion.md).
+17. [Diseño funcional e implementación: jornadas y territorio](21-diseno-etapa-5-jornadas-territorio.md).
 
 ## Decisiones centrales
 

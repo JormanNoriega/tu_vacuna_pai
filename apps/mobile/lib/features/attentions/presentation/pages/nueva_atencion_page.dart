@@ -11,7 +11,9 @@ import '../../../auth/domain/entities/session_restore_result.dart';
 import '../../../catalogs/domain/entities/catalog_entities.dart';
 import '../../../patients/domain/entities/new_patient.dart';
 import '../../../patients/domain/entities/patient.dart';
+import '../../data/campaign_repository.dart';
 import '../attention_controller.dart';
+import '../widgets/campaign_choice_card.dart';
 import '../widgets/steps/form_helpers.dart';
 import '../widgets/steps/staged_dose_data.dart';
 import '../widgets/steps/step1_basic_data_step.dart';
@@ -77,6 +79,66 @@ class _NuevaAtencionPageState extends State<NuevaAtencionPage> {
   final _locationService = const LocationService();
   double? _latitude;
   double? _longitude;
+
+  // Jornada: lista descargada y elección recordada por usuario.
+  List<VaccinatorCampaign> _campaigns = const [];
+  CampaignChoice? _rememberedChoice;
+
+  List<VaccinatorCampaign> get _availableCampaigns =>
+      _campaigns.where((c) => c.admits(_attentionDate)).toList();
+
+  CampaignChoice? get _campaignChoice => CampaignRepository.resolve(
+    _campaigns,
+    _rememberedChoice,
+    _attentionDate,
+  );
+
+  /// Un registro parcial de una versión anterior no admite jornada.
+  bool get _asksCampaign =>
+      widget.controller.attention == null &&
+      (_availableCampaigns.isNotEmpty || _campaignChoice == null);
+
+  Future<void> _loadCampaigns() async {
+    final repository = widget.controller.campaignRepository;
+    if (repository == null) return;
+    try {
+      final campaigns = await repository.list();
+      final choice = await repository.choice();
+      if (!mounted) return;
+      setState(() {
+        _campaigns = campaigns;
+        _rememberedChoice = choice;
+      });
+    } catch (_) {
+      // Sin perfil o copia local la atención se registra sin jornada.
+    }
+  }
+
+  Future<void> _chooseCampaign() async {
+    final repository = widget.controller.campaignRepository;
+    if (repository == null || _submitting) return;
+    final choice = await showCampaignChoice(
+      context,
+      campaigns: _availableCampaigns,
+      current: _campaignChoice,
+    );
+    if (choice == null) return;
+    await repository.remember(choice);
+    if (mounted) setState(() => _rememberedChoice = choice);
+  }
+
+  /// Verdadero si ya se sabe a qué jornada va; si no, avisa y abre la elección.
+  Future<bool> _ensureCampaignChosen() async {
+    if (!_asksCampaign || _campaignChoice != null) return true;
+    AppSnackbar.warning(
+      context,
+      _rememberedChoice?.campaignId == null
+          ? 'Indica si esta atención es de una jornada.'
+          : 'La jornada elegida no está disponible para esta fecha. Elige de nuevo.',
+    );
+    await _chooseCampaign();
+    return mounted && _campaignChoice != null;
+  }
 
   // Estado Paso 1
   late DateTime _attentionDate;
@@ -333,6 +395,8 @@ class _NuevaAtencionPageState extends State<NuevaAtencionPage> {
     widget.controller.loadEffectiveCatalog();
     widget.controller.clearSearch();
     _fetchLocationInBackground();
+    widget.controller.campaignRepository?.addListener(_loadCampaigns);
+    unawaited(_loadCampaigns());
   }
 
   String? _colombiaCountryId() {
@@ -372,6 +436,7 @@ class _NuevaAtencionPageState extends State<NuevaAtencionPage> {
 
   @override
   void dispose() {
+    widget.controller.campaignRepository?.removeListener(_loadCampaigns);
     _draftTimer?.cancel();
     for (final field in _draftFields.values) {
       field.removeListener(_scheduleDraft);
@@ -477,6 +542,9 @@ class _NuevaAtencionPageState extends State<NuevaAtencionPage> {
         );
         return;
       }
+      if (!await _ensureCampaignChosen() || !mounted || _currentStep != 0) {
+        return;
+      }
       _goToStep(1);
       return;
     }
@@ -549,6 +617,9 @@ class _NuevaAtencionPageState extends State<NuevaAtencionPage> {
       );
       return;
     }
+    // La jornada pudo finalizar o cambiar mientras se llenaba el formulario.
+    if (!await _ensureCampaignChosen() || !mounted) return;
+    final campaign = _campaignChoice ?? const CampaignChoice();
 
     setState(() => _submitting = true);
     widget.onSubmittingChanged?.call(true);
@@ -725,6 +796,7 @@ class _NuevaAtencionPageState extends State<NuevaAtencionPage> {
                 : _paiwebReason.text.trim(),
             'latitude': _latitude,
             'longitude': _longitude,
+            ...campaign.toAttention(),
           },
           doses: confirmed.map((dose) => dose.toRegistrationDose(now)).toList(),
         );
@@ -1051,6 +1123,13 @@ class _NuevaAtencionPageState extends State<NuevaAtencionPage> {
               currentStep: _currentStep,
               totalSteps: _totalSteps,
             ),
+
+            if (_asksCampaign && (_currentStep == 0 || _currentStep == 3))
+              CampaignChoiceCard(
+                campaigns: _availableCampaigns,
+                choice: _campaignChoice,
+                onChoose: _submitting ? null : _chooseCampaign,
+              ),
 
             // Contenido en PageView
             Expanded(

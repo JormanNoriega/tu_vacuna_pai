@@ -63,6 +63,13 @@ public class AttentionEntity {
   @Column(name = "longitude")
   private Double longitude;
 
+  // Se fijan al registrar. Después solo las cambia la corrección administrativa, con historial (doc 21).
+  @Column(name = "campaign_id", updatable = false)
+  private UUID campaignId;
+
+  @Column(name = "campaign_place_id", updatable = false)
+  private UUID campaignPlaceId;
+
   @Version
   private long version;
 
@@ -216,6 +223,21 @@ public class AttentionEntity {
     requireEditable();
     this.latitude = latitude;
     this.longitude = longitude;
+  }
+
+  public UUID getCampaignId() {
+    return campaignId;
+  }
+
+  public UUID getCampaignPlaceId() {
+    return campaignPlaceId;
+  }
+
+  /** Jornada y lugar al crear la atencion; no se actualiza por esta via. */
+  public void linkCampaign(UUID campaignId, UUID campaignPlaceId) {
+    requireEditable();
+    this.campaignId = campaignId;
+    this.campaignPlaceId = campaignPlaceId;
   }
 
   public Instant getUpdatedAt() {

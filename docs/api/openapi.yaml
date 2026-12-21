@@ -1962,6 +1962,332 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
+  /institutions/{institutionId}/inventory/campaigns/{campaignId}:
+    get:
+      tags: [Inventory]
+      summary: Jornada con su progreso, equipo, lugares y avisos (INVENTORY_READ)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: campaignId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvCampaignDetail'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    put:
+      tags: [Inventory]
+      summary: Crea la jornada con ese id o la edita si sigue activa (INVENTORY_WRITE)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: campaignId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvCampaignPlanRequest'
+      responses:
+        '204':
+          description: OK
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Conflicto con datos existentes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /institutions/{institutionId}/inventory/campaigns/{campaignId}/attentions:
+    get:
+      tags: [Inventory]
+      summary: Atenciones de la jornada, sin datos del paciente (INVENTORY_READ y ATTENTION_READ)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: campaignId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InvCampaignAttention'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /institutions/{institutionId}/inventory/campaigns/{campaignId}/participants/{vaccinatorId}:
+    put:
+      tags: [Inventory]
+      summary: Incluye al vacunador y fija los lugares que cubre (INVENTORY_WRITE)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: campaignId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: vaccinatorId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvCampaignCoverageRequest'
+      responses:
+        '204':
+          description: OK
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Conflicto con datos existentes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags: [Inventory]
+      summary: Retira a un integrante sin entregas, atenciones ni liquidaciones en la jornada (INVENTORY_WRITE)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: campaignId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: vaccinatorId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204':
+          description: OK
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /institutions/{institutionId}/inventory/campaign-notices:
+    get:
+      tags: [Inventory]
+      summary: Atenciones cuya jornada no se pudo reconocer (INVENTORY_READ)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InvCampaignNotice'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /institutions/{institutionId}/inventory/attention-campaigns/{attentionId}:
+    get:
+      tags: [Inventory]
+      summary: Jornada de una atención y su historial (INVENTORY_READ y ATTENTION_READ)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: attentionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvAttentionCampaign'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    put:
+      tags: [Inventory]
+      summary: Corrige la jornada de una atención con motivo (INVENTORY_WRITE y ATTENTION_READ). Idempotente por id
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: attentionId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvAttentionCampaignRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvAttentionCampaign'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Conflicto con datos existentes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /institutions/{institutionId}/inventory/my-campaigns:
+    get:
+      tags: [Inventory]
+      summary: Jornadas propias, activas o finalizadas hace menos de 30 días, con las cifras propias (ATTENTION_CREATE)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InvMyCampaign'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /institutions/{institutionId}/inventory/places:
+    get:
+      tags: [Inventory]
+      summary: Lugares de la institución (INVENTORY_READ)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InvPlace'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /institutions/{institutionId}/inventory/places/{placeId}:
+    put:
+      tags: [Inventory]
+      summary: Crea el lugar con ese id o lo actualiza (INVENTORY_WRITE)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: placeId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvPlaceRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvPlace'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Conflicto con datos existentes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /institutions/{institutionId}/inventory/custody-events:
     get:
       tags: [Inventory]
@@ -4327,6 +4653,8 @@ components:
         paiwebNotRegisteredReason: { type: string, nullable: true, maxLength: 500 }
         latitude: { type: number, format: double, nullable: true, minimum: -90, maximum: 90 }
         longitude: { type: number, format: double, nullable: true, minimum: -180, maximum: 180 }
+        campaignId: { type: string, format: uuid, nullable: true, description: 'Jornada; nunca es motivo para rechazar la atención' }
+        campaignPlaceId: { type: string, format: uuid, nullable: true, description: 'Lugar de la jornada' }
     UpdateAttentionRequest:
       type: object
       required: [version]
@@ -4365,6 +4693,8 @@ components:
         paiwebNotRegisteredReason: { type: string, nullable: true }
         latitude: { type: number, format: double, nullable: true }
         longitude: { type: number, format: double, nullable: true }
+        campaignId: { type: string, format: uuid, nullable: true, description: 'Jornada; nunca es motivo para rechazar la atención' }
+        campaignPlaceId: { type: string, format: uuid, nullable: true, description: 'Lugar de la jornada' }
         version: { type: integer, format: int64 }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
@@ -5394,6 +5724,245 @@ components:
         startsOn: { type: string, format: date }
         endsOn: { type: string, format: date }
         status: { type: string }
+    InvPlace:
+      type: object
+      required: [id, departmentId, departmentName, municipalityId, municipalityName, kind, name, officialCode, latitude, longitude, active, used]
+      properties:
+        id: { type: string, format: uuid }
+        departmentId: { type: string, format: uuid }
+        departmentName: { type: string }
+        municipalityId: { type: string, format: uuid }
+        municipalityName: { type: string }
+        kind: { type: string, enum: [VEREDA, CORREGIMIENTO, BARRIO, PUESTO, OTRO] }
+        name: { type: string }
+        officialCode: { type: string, nullable: true }
+        latitude: { type: number, format: double, nullable: true }
+        longitude: { type: number, format: double, nullable: true }
+        active: { type: boolean }
+        used: { type: boolean }
+    InvPlaceRequest:
+      type: object
+      required: [municipalityId, kind, name, active]
+      properties:
+        municipalityId: { type: string, format: uuid }
+        kind: { type: string, enum: [VEREDA, CORREGIMIENTO, BARRIO, PUESTO, OTRO] }
+        name: { type: string, maxLength: 120 }
+        officialCode: { type: string, maxLength: 30, nullable: true }
+        latitude: { type: number, format: double, nullable: true, description: 'Punto de referencia; va con longitude' }
+        longitude: { type: number, format: double, nullable: true }
+        active: { type: boolean }
+    InvCampaignPlanRequest:
+      type: object
+      required: [name, startsOn, endsOn]
+      properties:
+        name: { type: string, maxLength: 200 }
+        location: { type: string, maxLength: 200, nullable: true, description: 'Sin texto se arma con los lugares' }
+        startsOn: { type: string, format: date }
+        endsOn: { type: string, format: date }
+        goalPeople: { type: integer, minimum: 1, nullable: true }
+        placeIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+    InvCampaignCoverageRequest:
+      type: object
+      required: [placeIds]
+      properties:
+        placeIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+    InvCampaignTotals:
+      type: object
+      required: [attentions, people, doses, deliveredVials, receivedVials, consumedVials, pendingIncidents, dosesWithoutEffect, multidosePending]
+      properties:
+        attentions: { type: integer, format: int64 }
+        people: { type: integer, format: int64 }
+        doses: { type: integer, format: int64 }
+        deliveredVials: { type: integer }
+        receivedVials: { type: integer }
+        consumedVials: { type: integer, format: int64, nullable: true, description: 'Nulo = la institución aún no activa el consumo' }
+        pendingIncidents: { type: integer, format: int64 }
+        dosesWithoutEffect: { type: integer, format: int64 }
+        multidosePending: { type: integer, format: int64 }
+    InvCampaignPlace:
+      type: object
+      required: [id, name, kind, municipalityName, departmentName, latitude, longitude, active, vaccinatorIds, attentions, people, doses]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        kind: { type: string, enum: [VEREDA, CORREGIMIENTO, BARRIO, PUESTO, OTRO] }
+        municipalityName: { type: string }
+        departmentName: { type: string }
+        latitude: { type: number, format: double, nullable: true }
+        longitude: { type: number, format: double, nullable: true }
+        active: { type: boolean }
+        vaccinatorIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        attentions: { type: integer, format: int64 }
+        people: { type: integer, format: int64 }
+        doses: { type: integer, format: int64 }
+    InvCampaignMember:
+      type: object
+      required: [vaccinatorId, name, inTeam, placeIds, attentions, people, doses, lastRecordAt, deliveredVials, receivedVials, pendingReceipt, liquidationNumber, liquidationId, accounts, removable]
+      properties:
+        vaccinatorId: { type: string, format: uuid }
+        name: { type: string }
+        inTeam: { type: boolean, description: 'Falso = registró atenciones sin estar en el equipo' }
+        placeIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        attentions: { type: integer, format: int64 }
+        people: { type: integer, format: int64 }
+        doses: { type: integer, format: int64 }
+        lastRecordAt: { type: string, format: date-time, nullable: true }
+        deliveredVials: { type: integer }
+        receivedVials: { type: integer }
+        pendingReceipt: { type: boolean }
+        liquidationNumber: { type: integer, format: int64, nullable: true }
+        liquidationId: { type: string, format: uuid, nullable: true }
+        accounts: { type: string, enum: [NOT_NEEDED, PENDING, REVIEWED, OUTDATED] }
+        removable: { type: boolean }
+    InvCampaignDay:
+      type: object
+      required: [day, attentions, doses]
+      properties:
+        day: { type: string, format: date }
+        attentions: { type: integer, format: int64 }
+        doses: { type: integer, format: int64 }
+    InvCampaignVaccine:
+      type: object
+      required: [vaccineName, doses]
+      properties:
+        vaccineName: { type: string }
+        doses: { type: integer, format: int64 }
+    InvCampaignNotice:
+      type: object
+      required: [attentionId, consecutive, attentionDate, vaccinatorName, kind]
+      properties:
+        attentionId: { type: string, format: uuid }
+        consecutive: { type: integer, format: int64, nullable: true }
+        attentionDate: { type: string, format: date-time }
+        vaccinatorName: { type: string }
+        kind: { type: string, enum: [LATE, OUT_OF_DATES, NOT_IN_TEAM, UNKNOWN_PLACE, UNKNOWN_CAMPAIGN] }
+    InvCampaignDetail:
+      type: object
+      required: [id, name, location, startsOn, endsOn, status, goalPeople, finishedAt, finishedByName, accounts, lastRecordAt, totals, places, team, days, vaccines, noticeCount, notices]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        location: { type: string }
+        startsOn: { type: string, format: date }
+        endsOn: { type: string, format: date }
+        status: { type: string, enum: [ACTIVE, FINISHED] }
+        goalPeople: { type: integer, nullable: true }
+        finishedAt: { type: string, format: date-time, nullable: true }
+        finishedByName: { type: string, nullable: true }
+        accounts: { type: string, enum: [OPEN, PENDING, REVIEWED, OUTDATED] }
+        lastRecordAt: { type: string, format: date-time, nullable: true }
+        totals:
+          $ref: '#/components/schemas/InvCampaignTotals'
+        places:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvCampaignPlace'
+        team:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvCampaignMember'
+        days:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvCampaignDay'
+        vaccines:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvCampaignVaccine'
+        noticeCount: { type: integer, format: int64, description: 'Total; notices trae los más recientes' }
+        notices:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvCampaignNotice'
+    InvCampaignAttention:
+      type: object
+      required: [id, consecutive, attentionDate, recordedAt, vaccinatorId, vaccinatorName, placeId, placeName, doses, status]
+      properties:
+        id: { type: string, format: uuid }
+        consecutive: { type: integer, format: int64, nullable: true }
+        attentionDate: { type: string, format: date-time }
+        recordedAt: { type: string, format: date-time }
+        vaccinatorId: { type: string, format: uuid }
+        vaccinatorName: { type: string }
+        placeId: { type: string, format: uuid, nullable: true }
+        placeName: { type: string, nullable: true }
+        doses: { type: integer, format: int64 }
+        status: { type: string }
+    InvAttentionCampaignRequest:
+      type: object
+      required: [id, note]
+      properties:
+        id: { type: string, format: uuid }
+        campaignId: { type: string, format: uuid, nullable: true, description: 'Ausente = quitar la jornada' }
+        placeId: { type: string, format: uuid, nullable: true }
+        note: { type: string, maxLength: 1000 }
+    InvAttentionCampaignChange:
+      type: object
+      required: [id, kind, previousCampaignName, previousPlaceName, campaignName, placeName, note, recordedByName, recordedAt]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [CORRECTION, UNRESOLVED] }
+        previousCampaignName: { type: string, nullable: true }
+        previousPlaceName: { type: string, nullable: true }
+        campaignName: { type: string, nullable: true }
+        placeName: { type: string, nullable: true }
+        note: { type: string }
+        recordedByName: { type: string }
+        recordedAt: { type: string, format: date-time }
+    InvAttentionCampaign:
+      type: object
+      required: [attentionId, campaignId, campaignName, placeId, placeName, changes]
+      properties:
+        attentionId: { type: string, format: uuid }
+        campaignId: { type: string, format: uuid, nullable: true }
+        campaignName: { type: string, nullable: true }
+        placeId: { type: string, format: uuid, nullable: true }
+        placeName: { type: string, nullable: true }
+        changes:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvAttentionCampaignChange'
+    InvMyCampaignPlace:
+      type: object
+      required: [id, name, kind, municipalityName, mine]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        kind: { type: string, enum: [VEREDA, CORREGIMIENTO, BARRIO, PUESTO, OTRO] }
+        municipalityName: { type: string }
+        mine: { type: boolean, description: 'Asignado al vacunador' }
+    InvMyCampaign:
+      type: object
+      required: [id, name, startsOn, endsOn, status, places, attentions, people, doses]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        startsOn: { type: string, format: date }
+        endsOn: { type: string, format: date }
+        status: { type: string, enum: [ACTIVE, FINISHED] }
+        places:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvMyCampaignPlace'
+        attentions: { type: integer, format: int64 }
+        people: { type: integer, format: int64 }
+        doses: { type: integer, format: int64 }
     InvParticipant:
       type: object
       required: [id, name]

@@ -33,6 +33,8 @@ public class AttentionMapper {
         attention.getPaiwebNotRegisteredReason(),
         attention.getLatitude(),
         attention.getLongitude(),
+        attention.getCampaignId(),
+        attention.getCampaignPlaceId(),
         attention.getVersion(),
         attention.getCreatedAt(),
         attention.getUpdatedAt(),

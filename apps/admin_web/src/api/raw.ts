@@ -6,7 +6,7 @@ import { supabase } from '../lib/supabase'
  * Petición JSON autenticada para endpoints que aún no están en `openapi.yaml`
  * (inventario). Lanza `ApiError` igual que `unwrap()`.
  */
-export async function rawJson<T>(method: 'GET' | 'POST' | 'PUT', path: string, body?: unknown): Promise<T> {
+export async function rawJson<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T> {
   const { data } = await supabase.auth.getSession()
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (data.session) headers.Authorization = `Bearer ${data.session.access_token}`
