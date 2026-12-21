@@ -2649,6 +2649,405 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /institutions/{institutionId}/inventory/liquidations:
+    get:
+      tags: [Inventory]
+      summary: Liquidaciones recientes (INVENTORY_READ)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: vaccinatorId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: campaignId, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InvLiquidationSummary'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Inventory]
+      summary: Conteo presencial de la custodia de un vacunador (INVENTORY_WRITE); fija el corte. Idempotente por id
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvLiquidationCountRequest'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvLiquidation'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Conflicto con datos existentes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /institutions/{institutionId}/inventory/liquidations/vaccinators:
+    get:
+      tags: [Inventory]
+      summary: Vacunadores con custodia y su última liquidación (INVENTORY_READ)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InvLiquidationVaccinator'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /institutions/{institutionId}/inventory/liquidations/unexplained:
+    get:
+      tags: [Inventory]
+      summary: Diferencias ajustadas sin explicar (INVENTORY_READ)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InvUnexplainedDifference'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /institutions/{institutionId}/inventory/liquidations/sheet:
+    get:
+      tags: [Inventory]
+      summary: Hoja de conteo de un vacunador, sin el saldo del libro (INVENTORY_WRITE)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: vaccinatorId, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvLiquidationSheet'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /institutions/{institutionId}/inventory/liquidations/{id}:
+    get:
+      tags: [Inventory]
+      summary: Liquidación con sus líneas, dosis y ajustes (INVENTORY_READ)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvLiquidation'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /institutions/{institutionId}/inventory/liquidations/{id}/close:
+    post:
+      tags: [Inventory]
+      summary: Cierra la liquidación y registra sus ajustes (INVENTORY_WRITE). Exige toda diferencia explicada y ninguna incidencia pendiente
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvLiquidationCloseRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvLiquidation'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Conflicto con datos existentes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /institutions/{institutionId}/inventory/liquidations/{id}/cancel:
+    post:
+      tags: [Inventory]
+      summary: Anula un conteo sin mover existencias (INVENTORY_WRITE)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvLiquidationCancelRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvLiquidation'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Conflicto con datos existentes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /institutions/{institutionId}/inventory/liquidations/adjustments/{adjustmentId}/explanations:
+    post:
+      tags: [Inventory]
+      summary: Explica después una diferencia sin explicar (INVENTORY_WRITE); no cambia el acta
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: adjustmentId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvAdjustmentExplanationRequest'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvLiquidation'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Conflicto con datos existentes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /institutions/{institutionId}/inventory/my-liquidations:
+    get:
+      tags: [Inventory]
+      summary: Liquidaciones propias (ATTENTION_CREATE)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InvLiquidationSummary'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Inventory]
+      summary: Conteo de la propia custodia (ATTENTION_CREATE); fija el corte. Idempotente por id
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvLiquidationCountRequest'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvLiquidation'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Conflicto con datos existentes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /institutions/{institutionId}/inventory/my-liquidations/sheet:
+    get:
+      tags: [Inventory]
+      summary: Hoja de conteo propia, sin el saldo del libro (ATTENTION_CREATE)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvLiquidationSheet'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /institutions/{institutionId}/inventory/my-liquidations/{id}:
+    get:
+      tags: [Inventory]
+      summary: Liquidación propia (ATTENTION_CREATE)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvLiquidation'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /institutions/{institutionId}/inventory/delivery-acts:
     get:
       tags: [Inventory]
@@ -3033,7 +3432,7 @@ paths:
   /institutions/{institutionId}/inventory/depot/quarantined-returns:
     get:
       tags: [Inventory]
-      summary: Devoluciones confirmadas en cuarentena sin incorporar (INVENTORY_READ)
+      summary: Devoluciones y frascos reportados en cuarentena sin incorporar al depósito (INVENTORY_READ)
       security:
         - bearerAuth: []
       parameters:
@@ -4133,10 +4532,10 @@ components:
         lastMovementAt: { type: string, format: date-time, nullable: true }
     InvCustodyMovement:
       type: object
-      required: [id, kind, vials, signedVials, balanceAfter, assignmentId, receiptId, custodyEventId, adoptionId, note, recordedBy, recordedByName, recordedAt, openVialId, vialNumber, doseId]
+      required: [id, kind, vials, signedVials, balanceAfter, assignmentId, receiptId, custodyEventId, adoptionId, note, recordedBy, recordedByName, recordedAt, openVialId, vialNumber, doseId, liquidationNumber]
       properties:
         id: { type: string, format: uuid }
-        kind: { type: string, enum: [RECEIPT_IN, RETURN_OUT, INCIDENT_OUT, HISTORICAL_OPENING, ADOPTION_CORRECTION_IN, ADOPTION_CORRECTION_OUT, CONSUMPTION_OPEN, CONSUMPTION_REVERSAL_IN] }
+        kind: { type: string, enum: [RECEIPT_IN, RETURN_OUT, INCIDENT_OUT, HISTORICAL_OPENING, ADOPTION_CORRECTION_IN, ADOPTION_CORRECTION_OUT, CONSUMPTION_OPEN, CONSUMPTION_REVERSAL_IN, CUSTODY_ADJUSTMENT_IN, CUSTODY_ADJUSTMENT_OUT] }
         vials: { type: integer }
         signedVials: { type: integer }
         balanceAfter: { type: integer }
@@ -4151,6 +4550,7 @@ components:
         openVialId: { type: string, format: uuid, nullable: true, description: Frasco abierto por consumo (etapa 3) }
         vialNumber: { type: integer, format: int64, nullable: true }
         doseId: { type: string, format: uuid, nullable: true, description: Dosis que abrió el frasco }
+        liquidationNumber: { type: integer, format: int64, nullable: true, description: Liquidación que originó el ajuste }
     InvConsumptionActivationRequest:
       type: object
       properties:
@@ -4184,7 +4584,7 @@ components:
         recordedAt: { type: string, format: date-time }
     InvDoseReconciliation:
       type: object
-      required: [doseId, attentionId, vaccinatorId, vaccinatorName, vaccineId, vaccineName, lotId, lotNumber, expiresOn, outcome, reason, critical, declaredNote, appliedAt, recordedAt, doseCancelled, state, vialNumber, actions]
+      required: [doseId, attentionId, vaccinatorId, vaccinatorName, vaccineId, vaccineName, lotId, lotNumber, expiresOn, outcome, reason, critical, declaredNote, appliedAt, recordedAt, doseCancelled, state, vialNumber, liquidationNumber, actions]
       properties:
         doseId: { type: string, format: uuid }
         attentionId: { type: string, format: uuid }
@@ -4196,7 +4596,7 @@ components:
         lotNumber: { type: string, nullable: true }
         expiresOn: { type: string, format: date, nullable: true }
         outcome: { type: string, enum: [CONSUMED, INCIDENT, MULTIDOSE_PENDING] }
-        reason: { type: string, nullable: true, enum: [LOT_UNRESOLVED, NOT_IN_CUSTODY, NO_BALANCE, CUSTODY_INCOMPLETE, EXPIRED_LOT, null] }
+        reason: { type: string, nullable: true, enum: [LOT_UNRESOLVED, NOT_IN_CUSTODY, NO_BALANCE, CUSTODY_INCOMPLETE, EXPIRED_LOT, AFTER_LIQUIDATION, null] }
         critical: { type: boolean, description: Lote vencido para la fecha de aplicación }
         declaredNote: { type: string, nullable: true }
         appliedAt: { type: string, format: date-time }
@@ -4204,10 +4604,226 @@ components:
         doseCancelled: { type: boolean }
         state: { type: string, enum: [PENDING, CANCELLED_REVIEW, MULTIDOSE_PENDING, RESOLVED] }
         vialNumber: { type: integer, format: int64, nullable: true }
+        liquidationNumber: { type: integer, format: int64, nullable: true, description: Liquidación cerrada cuyo corte incluye la dosis (AFTER_LIQUIDATION) }
         actions:
           type: array
           items:
             $ref: '#/components/schemas/InvDoseAction'
+    InvLiquidationSheetLine:
+      type: object
+      required: [custodyId, lotId, vaccineName, lotNumber, expiresOn, dosesPerVial, multidose, expired, toReceiveVials]
+      properties:
+        custodyId: { type: string, format: uuid }
+        lotId: { type: string, format: uuid }
+        vaccineName: { type: string }
+        lotNumber: { type: string }
+        expiresOn: { type: string, format: date }
+        dosesPerVial: { type: integer }
+        multidose: { type: boolean }
+        expired: { type: boolean }
+        toReceiveVials: { type: integer }
+    InvLiquidationSheetCampaign:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+    InvLiquidationSheet:
+      type: object
+      required: [vaccinatorId, openLiquidationId, blockers, lines, campaigns]
+      properties:
+        vaccinatorId: { type: string, format: uuid }
+        openLiquidationId: { type: string, format: uuid, nullable: true }
+        blockers:
+          type: array
+          items:
+            type: string
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvLiquidationSheetLine'
+        campaigns:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvLiquidationSheetCampaign'
+    InvLiquidationCountLine:
+      type: object
+      required: [custodyId, closedVials]
+      properties:
+        custodyId: { type: string, format: uuid }
+        closedVials: { type: integer }
+        openVials: { type: integer, description: 'Solo multidosis' }
+        exhaustedVials: { type: integer, description: 'Solo multidosis' }
+        discardedVials: { type: integer, description: 'Solo multidosis' }
+        discardedDoses: { type: integer, description: 'Solo multidosis' }
+    InvLiquidationCountRequest:
+      type: object
+      required: [id, lines]
+      properties:
+        id: { type: string, format: uuid }
+        vaccinatorId: { type: string, format: uuid, description: 'Obligatorio en el conteo presencial' }
+        campaignId: { type: string, format: uuid, nullable: true }
+        note: { type: string, nullable: true, description: 'Obligatoria en el conteo presencial' }
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvLiquidationCountLine'
+    InvLiquidationAdjustmentRequest:
+      type: object
+      required: [custodyId, reason, signedVials, note]
+      properties:
+        custodyId: { type: string, format: uuid }
+        reason: { type: string, enum: [BROKEN, LOST, COLD_CHAIN, REGISTRATION_ERROR, UNEXPLAINED] }
+        signedVials: { type: integer, description: 'Negativo = faltante' }
+        note: { type: string }
+    InvLiquidationCloseRequest:
+      type: object
+      required: [adjustments]
+      properties:
+        note: { type: string, nullable: true }
+        adjustments:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvLiquidationAdjustmentRequest'
+    InvLiquidationCancelRequest:
+      type: object
+      required: [note]
+      properties:
+        note: { type: string }
+    InvAdjustmentExplanationRequest:
+      type: object
+      required: [id, reason, note]
+      properties:
+        id: { type: string, format: uuid }
+        reason: { type: string, enum: [BROKEN, LOST, COLD_CHAIN, REGISTRATION_ERROR] }
+        note: { type: string }
+    InvLiquidationSummary:
+      type: object
+      required: [id, number, vaccinatorId, vaccinatorName, campaignId, campaignName, status, cutAt, countedByName, finishedByName, finishedAt]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: integer, format: int64 }
+        vaccinatorId: { type: string, format: uuid }
+        vaccinatorName: { type: string }
+        campaignId: { type: string, format: uuid, nullable: true }
+        campaignName: { type: string, nullable: true }
+        status: { type: string, enum: [COUNTED, CLOSED, CANCELLED] }
+        cutAt: { type: string, format: date-time }
+        countedByName: { type: string }
+        finishedByName: { type: string, nullable: true }
+        finishedAt: { type: string, format: date-time, nullable: true }
+    InvLiquidationVaccinator:
+      type: object
+      required: [vaccinatorId, vaccinatorName, heldVials, lots, lastCutAt, openLiquidationId, pendingIncidents, unadoptedAssignments]
+      properties:
+        vaccinatorId: { type: string, format: uuid }
+        vaccinatorName: { type: string }
+        heldVials: { type: integer }
+        lots: { type: integer }
+        lastCutAt: { type: string, format: date-time, nullable: true }
+        openLiquidationId: { type: string, format: uuid, nullable: true }
+        pendingIncidents: { type: integer, format: int64 }
+        unadoptedAssignments: { type: integer, format: int64 }
+    InvUnexplainedDifference:
+      type: object
+      required: [adjustmentId, liquidationId, liquidationNumber, vaccinatorName, vaccineName, lotNumber, signedVials, note, recordedAt]
+      properties:
+        adjustmentId: { type: string, format: uuid }
+        liquidationId: { type: string, format: uuid }
+        liquidationNumber: { type: integer, format: int64 }
+        vaccinatorName: { type: string }
+        vaccineName: { type: string }
+        lotNumber: { type: string }
+        signedVials: { type: integer }
+        note: { type: string }
+        recordedAt: { type: string, format: date-time }
+    InvLiquidationAdjustment:
+      type: object
+      required: [id, reason, signedVials, note, recordedByName, explanationReason, explanationNote, explainedByName, explainedAt]
+      properties:
+        id: { type: string, format: uuid }
+        reason: { type: string, enum: [BROKEN, LOST, COLD_CHAIN, REGISTRATION_ERROR, UNEXPLAINED] }
+        signedVials: { type: integer }
+        note: { type: string }
+        recordedByName: { type: string }
+        explanationReason: { type: string, nullable: true }
+        explanationNote: { type: string, nullable: true }
+        explainedByName: { type: string, nullable: true }
+        explainedAt: { type: string, format: date-time, nullable: true }
+    InvLiquidationLine:
+      type: object
+      required: [custodyId, lotId, vaccineName, lotNumber, expiresOn, dosesPerVial, multidose, expired, opening, received, adopted, returned, incidents, consumed, reversed, lateMovements, priorCorrections, expected, counted, difference, openVials, exhaustedVials, discardedVials, discardedDoses, returnsInTransit, toReceive, lateDoses, adjustments]
+      properties:
+        custodyId: { type: string, format: uuid }
+        lotId: { type: string, format: uuid }
+        vaccineName: { type: string }
+        lotNumber: { type: string }
+        expiresOn: { type: string, format: date }
+        dosesPerVial: { type: integer }
+        multidose: { type: boolean, description: 'Consumo no conciliable todavía; lo contado es evidencia' }
+        expired: { type: boolean }
+        opening: { type: integer }
+        received: { type: integer }
+        adopted: { type: integer }
+        returned: { type: integer }
+        incidents: { type: integer }
+        consumed: { type: integer }
+        reversed: { type: integer }
+        lateMovements: { type: integer, description: 'Consumos de dosis anteriores al corte recibidos después de él' }
+        priorCorrections: { type: integer, description: 'Consumos o reversiones de dosis de un corte anterior' }
+        expected: { type: integer }
+        counted: { type: integer }
+        difference: { type: integer, nullable: true, description: 'Contado menos esperado; nulo en multidosis' }
+        openVials: { type: integer }
+        exhaustedVials: { type: integer }
+        discardedVials: { type: integer }
+        discardedDoses: { type: integer }
+        returnsInTransit: { type: integer }
+        toReceive: { type: integer }
+        lateDoses: { type: integer, format: int64, description: 'Dosis anteriores al corte recibidas después del cierre' }
+        adjustments:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvLiquidationAdjustment'
+    InvLiquidationDoses:
+      type: object
+      required: [vaccineName, lotNumber, consumed, documented, multidosePending, cancelled]
+      properties:
+        vaccineName: { type: string }
+        lotNumber: { type: string, nullable: true, description: 'Nulo = lote sin identificar' }
+        consumed: { type: integer, format: int64 }
+        documented: { type: integer, format: int64 }
+        multidosePending: { type: integer, format: int64 }
+        cancelled: { type: integer, format: int64 }
+    InvLiquidation:
+      type: object
+      required: [id, number, vaccinatorId, vaccinatorName, campaignId, campaignName, status, previousCutAt, cutAt, countedBy, countedByName, countNote, finishedBy, finishedByName, finishedAt, finishNote, pendingIncidents, lines, doses]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: integer, format: int64 }
+        vaccinatorId: { type: string, format: uuid }
+        vaccinatorName: { type: string }
+        campaignId: { type: string, format: uuid, nullable: true }
+        campaignName: { type: string, nullable: true }
+        status: { type: string, enum: [COUNTED, CLOSED, CANCELLED] }
+        previousCutAt: { type: string, format: date-time, nullable: true }
+        cutAt: { type: string, format: date-time }
+        countedBy: { type: string, format: uuid }
+        countedByName: { type: string }
+        countNote: { type: string, nullable: true }
+        finishedBy: { type: string, format: uuid, nullable: true }
+        finishedByName: { type: string, nullable: true }
+        finishedAt: { type: string, format: date-time, nullable: true }
+        finishNote: { type: string, nullable: true }
+        pendingIncidents: { type: integer, format: int64 }
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvLiquidationLine'
+        doses:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvLiquidationDoses'
     InvCustodyAdoption:
       type: object
       required: [id, assignmentId, custodyId, lotId, vaccinatorId, receivedVials, declaredVials, residueVials, adoptedVials, netAdoptedVials, note, adoptedBy, adoptedAt]
@@ -4472,7 +5088,7 @@ components:
         occurredAt: { type: string, format: date-time }
     InvQuarantinedReturn:
       type: object
-      required: [eventId, assignmentId, lotId, vaccineName, lotNumber, expiresOn, vials, confirmedBy, confirmedAt, confirmationNote]
+      required: [eventId, assignmentId, lotId, vaccineName, lotNumber, expiresOn, vials, confirmedBy, confirmedAt, confirmationNote, origin]
       properties:
         eventId: { type: string, format: uuid }
         assignmentId: { type: string, format: uuid }
@@ -4484,6 +5100,7 @@ components:
         confirmedBy: { type: string, format: uuid }
         confirmedAt: { type: string, format: date-time }
         confirmationNote: { type: string }
+        origin: { type: string, enum: [RETURN, FIELD], description: Devolución confirmada o cuarentena reportada en campo (confirmed* = datos del reporte) }
     InvQuarantinedReturnRequest:
       type: object
       required: [id, custodyEventId, note]

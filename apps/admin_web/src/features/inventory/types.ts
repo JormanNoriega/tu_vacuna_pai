@@ -26,7 +26,7 @@ export const assignmentStatusLabel: Record<string, string> = {
   CLOSED_WITH_DIFFERENCE: 'Diferencia resuelta',
 }
 export const custodyStateLabel: Record<string, string> = {
-  COUNT_REQUIRED: 'Pendiente de conteo',
+  COUNT_REQUIRED: 'Sin conteo por entrega (se liquida por vacunador)',
   REQUIRES_REVIEW: 'Diferencias o anulaciones por revisar',
   REVIEW_REQUIRED: 'Conteo pendiente de revisión',
   REVIEWED_CUSTODY_CONTINUES: 'Revisión registrada · Custodia o devoluciones continúan',
@@ -70,7 +70,7 @@ export const movementKindLabel: Record<string, string> = {
   WRITE_OFF: 'Baja',
   QUARANTINE_IN: 'Pasa a cuarentena',
   QUARANTINE_RELEASE: 'Liberado de cuarentena',
-  QUARANTINE_RETURN: 'Devolución en cuarentena',
+  QUARANTINE_RETURN: 'Recibido en cuarentena desde un vacunador',
   ADJUSTMENT_IN: 'Ajuste por conteo (+)',
   ADJUSTMENT_OUT: 'Ajuste por conteo (−)',
 }
@@ -121,6 +121,8 @@ export const custodyMovementLabel: Record<string, string> = {
   ADOPTION_CORRECTION_OUT: 'Corrección de adopción (−)',
   CONSUMPTION_OPEN: 'Consumo: frasco abierto por una dosis',
   CONSUMPTION_REVERSAL_IN: 'Reversión de consumo (dosis anulada)',
+  CUSTODY_ADJUSTMENT_IN: 'Ajuste de liquidación (+)',
+  CUSTODY_ADJUSTMENT_OUT: 'Ajuste de liquidación (−)',
 }
 
 // Consumo de dosis (etapa 3, doc 19).
@@ -135,6 +137,7 @@ export const consumptionReasonLabel: Record<string, string> = {
   NO_BALANCE: 'Sin frascos cerrados en custodia',
   CUSTODY_INCOMPLETE: 'Custodia incompleta (historia sin adoptar)',
   EXPIRED_LOT: 'Lote vencido a la fecha de aplicación',
+  AFTER_LIQUIDATION: 'Anterior a una liquidación ya cerrada',
 }
 
 export const reconciliationStateLabel: Record<string, string> = {
@@ -150,6 +153,31 @@ export const doseActionLabel: Record<string, string> = {
   REVERSE: 'Consumo revertido: frasco devuelto a la custodia',
   KEEP: 'Consumo mantenido',
 }
+
+// Liquidación de la custodia (etapa 4, doc 20).
+export type Liquidation = Schemas['InvLiquidation']
+export type LiquidationLine = Schemas['InvLiquidationLine']
+export type LiquidationSummary = Schemas['InvLiquidationSummary']
+export type LiquidationSheet = Schemas['InvLiquidationSheet']
+export type LiquidationVaccinator = Schemas['InvLiquidationVaccinator']
+export type UnexplainedDifference = Schemas['InvUnexplainedDifference']
+
+export const liquidationStatusLabel: Record<string, string> = {
+  COUNTED: 'Por revisar',
+  CLOSED: 'Cerrada',
+  CANCELLED: 'Anulada',
+}
+export const liquidationReasonLabel: Record<string, string> = {
+  BROKEN: 'Rotura o daño',
+  LOST: 'Pérdida o robo',
+  COLD_CHAIN: 'Descarte por cadena de frío',
+  REGISTRATION_ERROR: 'Error de registro',
+  UNEXPLAINED: 'Sin explicar',
+}
+/** Cantidad con signo tipográfico; el cero no lleva signo. */
+export const signed = (n: number) => (n === 0 ? '0' : `${n > 0 ? '+' : '−'}${Math.abs(n)}`)
+/** Motivos que solo explican un faltante. */
+export const shortageOnlyReasons = new Set(['BROKEN', 'LOST', 'COLD_CHAIN'])
 
 /** Número visible del frasco abierto (para anotar en la etiqueta física). */
 export const vialCode = (n: number | null | undefined) => (n == null ? null : `F-${String(n).padStart(6, '0')}`)

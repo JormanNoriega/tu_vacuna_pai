@@ -71,7 +71,7 @@ export function ReconciliationTab({ institutionId, canWrite }: { institutionId: 
                     <Pill tone={tone(r)}>{reconciliationStateLabel[r.state] ?? r.state}</Pill>
                     {r.doseCancelled && <Pill tone="neutral">Dosis anulada</Pill>}
                   </div>
-                  {r.reason && <div className={`mt-1 text-xs ${r.critical ? 'font-semibold text-danger' : 'text-muted'}`}>{consumptionReasonLabel[r.reason] ?? r.reason}</div>}
+                  {r.reason && <div className={`mt-1 text-xs ${r.critical ? 'font-semibold text-danger' : 'text-muted'}`}>{consumptionReasonLabel[r.reason] ?? r.reason}{r.liquidationNumber != null && ` (N.º ${r.liquidationNumber})`}</div>}
                 </td>
                 <td className="text-sm text-muted">
                   {r.declaredNote && <div>Vacunador: «{r.declaredNote}»</div>}
@@ -126,7 +126,9 @@ function DecisionForm({ institutionId, row, onDone }: { institutionId: string; r
   const post = useInvPost<Schemas['InvDoseActionRequest']>(institutionId)
   const id = useOperationId()
   const options = decisions(row)
-  const [action, setAction] = useState<Decision>(options[0]?.value ?? 'DOCUMENT')
+  // Tras una liquidación cerrada lo habitual es documentar: el cierre ya ajustó lo que faltaba.
+  const late = row.reason === 'AFTER_LIQUIDATION'
+  const [action, setAction] = useState<Decision>(late ? 'DOCUMENT' : options[0]?.value ?? 'DOCUMENT')
   const [note, setNote] = useState('')
 
   async function onSubmit(e: FormEvent) {
@@ -146,6 +148,12 @@ function DecisionForm({ institutionId, row, onDone }: { institutionId: string; r
         {row.vaccinatorName} · {row.vaccineName} · lote <span className="font-mono">{row.lotNumber ?? 'sin lote'}</span>
         {row.reason && <> · {consumptionReasonLabel[row.reason] ?? row.reason}</>}
       </p>
+      {late && (
+        <p className="rounded-lg bg-warning-container px-4 py-3 text-sm text-warning">
+          Se aplicó antes del corte de la liquidación N.º {row.liquidationNumber}, ya cerrada. Si su frasco faltaba en ese conteo, documéntala:
+          el ajuste ya lo descontó y consumirla ahora lo descontaría dos veces.
+        </p>
+      )}
       <Field label="Decisión">
         <Select value={action} onChange={(e) => { setAction(e.target.value as Decision); id.renew() }}>
           {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}

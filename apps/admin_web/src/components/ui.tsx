@@ -143,6 +143,8 @@ const toneOf: Record<string, Tone> = {
   ACTIVE: 'good',
   RECEIVED: 'good',
   CLOSED_WITH_DIFFERENCE: 'good',
+  CLOSED: 'good',
+  COUNTED: 'warning',
   RETURN_AVAILABLE: 'good',
   IN_TRANSIT: 'warning',
   PARTIALLY_RECEIVED: 'warning',

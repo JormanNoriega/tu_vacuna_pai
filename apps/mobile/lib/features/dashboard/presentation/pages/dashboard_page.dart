@@ -162,6 +162,14 @@ class _DashboardPageState extends State<DashboardPage> {
     if (_liveReason != reason) setState(() => _liveReason = reason);
   }
 
+  /// Incluye lo rechazado sin resolver: el servidor tampoco lo tiene.
+  Future<int> _pendingOperations() async {
+    final sync = widget.syncStatusController;
+    if (sync == null) return 0;
+    await sync.refresh();
+    return sync.pendingCount;
+  }
+
   Widget _withConnectionStatus(Widget child) {
     final controller = widget.syncStatusController;
     if (controller == null) return child;
@@ -387,6 +395,7 @@ class _DashboardPageState extends State<DashboardPage> {
             widget.sessionStatus == SessionStatus.signedIn &&
             _liveReason != OfflineReason.noNetwork,
         embedded: true,
+        pendingOperations: _pendingOperations,
       );
     }
     if (_destinations[_selectedIndex].isCatalog &&

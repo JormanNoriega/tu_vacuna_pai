@@ -4391,6 +4391,686 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/institutions/{institutionId}/inventory/liquidations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Liquidaciones recientes (INVENTORY_READ) */
+        get: {
+            parameters: {
+                query?: {
+                    vaccinatorId?: string;
+                    campaignId?: string;
+                };
+                header?: never;
+                path: {
+                    institutionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvLiquidationSummary"][];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        /** Conteo presencial de la custodia de un vacunador (INVENTORY_WRITE); fija el corte. Idempotente por id */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["InvLiquidationCountRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvLiquidation"];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                /** @description Conflicto con datos existentes */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/institutions/{institutionId}/inventory/liquidations/vaccinators": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Vacunadores con custodia y su última liquidación (INVENTORY_READ) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvLiquidationVaccinator"][];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/institutions/{institutionId}/inventory/liquidations/unexplained": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Diferencias ajustadas sin explicar (INVENTORY_READ) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvUnexplainedDifference"][];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/institutions/{institutionId}/inventory/liquidations/sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Hoja de conteo de un vacunador, sin el saldo del libro (INVENTORY_WRITE) */
+        get: {
+            parameters: {
+                query: {
+                    vaccinatorId: string;
+                };
+                header?: never;
+                path: {
+                    institutionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvLiquidationSheet"];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/institutions/{institutionId}/inventory/liquidations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Liquidación con sus líneas, dosis y ajustes (INVENTORY_READ) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvLiquidation"];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/institutions/{institutionId}/inventory/liquidations/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cierra la liquidación y registra sus ajustes (INVENTORY_WRITE). Exige toda diferencia explicada y ninguna incidencia pendiente */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["InvLiquidationCloseRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvLiquidation"];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                /** @description Conflicto con datos existentes */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/institutions/{institutionId}/inventory/liquidations/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Anula un conteo sin mover existencias (INVENTORY_WRITE) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["InvLiquidationCancelRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvLiquidation"];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                /** @description Conflicto con datos existentes */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/institutions/{institutionId}/inventory/liquidations/adjustments/{adjustmentId}/explanations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Explica después una diferencia sin explicar (INVENTORY_WRITE); no cambia el acta */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                    adjustmentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["InvAdjustmentExplanationRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvLiquidation"];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                /** @description Conflicto con datos existentes */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/institutions/{institutionId}/inventory/my-liquidations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Liquidaciones propias (ATTENTION_CREATE) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvLiquidationSummary"][];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        /** Conteo de la propia custodia (ATTENTION_CREATE); fija el corte. Idempotente por id */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["InvLiquidationCountRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvLiquidation"];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                /** @description Conflicto con datos existentes */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/institutions/{institutionId}/inventory/my-liquidations/sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Hoja de conteo propia, sin el saldo del libro (ATTENTION_CREATE) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvLiquidationSheet"];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/institutions/{institutionId}/inventory/my-liquidations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Liquidación propia (ATTENTION_CREATE) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvLiquidation"];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/institutions/{institutionId}/inventory/delivery-acts": {
         parameters: {
             query?: never;
@@ -5042,7 +5722,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Devoluciones confirmadas en cuarentena sin incorporar (INVENTORY_READ) */
+        /** Devoluciones y frascos reportados en cuarentena sin incorporar al depósito (INVENTORY_READ) */
         get: {
             parameters: {
                 query?: never;
@@ -6204,7 +6884,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "RECEIPT_IN" | "RETURN_OUT" | "INCIDENT_OUT" | "HISTORICAL_OPENING" | "ADOPTION_CORRECTION_IN" | "ADOPTION_CORRECTION_OUT" | "CONSUMPTION_OPEN" | "CONSUMPTION_REVERSAL_IN";
+            kind: "RECEIPT_IN" | "RETURN_OUT" | "INCIDENT_OUT" | "HISTORICAL_OPENING" | "ADOPTION_CORRECTION_IN" | "ADOPTION_CORRECTION_OUT" | "CONSUMPTION_OPEN" | "CONSUMPTION_REVERSAL_IN" | "CUSTODY_ADJUSTMENT_IN" | "CUSTODY_ADJUSTMENT_OUT";
             vials: number;
             signedVials: number;
             balanceAfter: number;
@@ -6234,6 +6914,11 @@ export interface components {
              * @description Dosis que abrió el frasco
              */
             doseId: string | null;
+            /**
+             * Format: int64
+             * @description Liquidación que originó el ajuste
+             */
+            liquidationNumber: number | null;
         };
         InvConsumptionActivationRequest: {
             /**
@@ -6293,7 +6978,7 @@ export interface components {
             /** @enum {string} */
             outcome: "CONSUMED" | "INCIDENT" | "MULTIDOSE_PENDING";
             /** @enum {string|null} */
-            reason: "LOT_UNRESOLVED" | "NOT_IN_CUSTODY" | "NO_BALANCE" | "CUSTODY_INCOMPLETE" | "EXPIRED_LOT" | null;
+            reason: "LOT_UNRESOLVED" | "NOT_IN_CUSTODY" | "NO_BALANCE" | "CUSTODY_INCOMPLETE" | "EXPIRED_LOT" | "AFTER_LIQUIDATION" | null;
             /** @description Lote vencido para la fecha de aplicación */
             critical: boolean;
             declaredNote: string | null;
@@ -6306,7 +6991,240 @@ export interface components {
             state: "PENDING" | "CANCELLED_REVIEW" | "MULTIDOSE_PENDING" | "RESOLVED";
             /** Format: int64 */
             vialNumber: number | null;
+            /**
+             * Format: int64
+             * @description Liquidación cerrada cuyo corte incluye la dosis (AFTER_LIQUIDATION)
+             */
+            liquidationNumber: number | null;
             actions: components["schemas"]["InvDoseAction"][];
+        };
+        InvLiquidationSheetLine: {
+            /** Format: uuid */
+            custodyId: string;
+            /** Format: uuid */
+            lotId: string;
+            vaccineName: string;
+            lotNumber: string;
+            /** Format: date */
+            expiresOn: string;
+            dosesPerVial: number;
+            multidose: boolean;
+            expired: boolean;
+            toReceiveVials: number;
+        };
+        InvLiquidationSheetCampaign: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        InvLiquidationSheet: {
+            /** Format: uuid */
+            vaccinatorId: string;
+            /** Format: uuid */
+            openLiquidationId: string | null;
+            blockers: string[];
+            lines: components["schemas"]["InvLiquidationSheetLine"][];
+            campaigns: components["schemas"]["InvLiquidationSheetCampaign"][];
+        };
+        InvLiquidationCountLine: {
+            /** Format: uuid */
+            custodyId: string;
+            closedVials: number;
+            /** @description Solo multidosis */
+            openVials?: number;
+            /** @description Solo multidosis */
+            exhaustedVials?: number;
+            /** @description Solo multidosis */
+            discardedVials?: number;
+            /** @description Solo multidosis */
+            discardedDoses?: number;
+        };
+        InvLiquidationCountRequest: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Obligatorio en el conteo presencial
+             */
+            vaccinatorId?: string;
+            /** Format: uuid */
+            campaignId?: string | null;
+            /** @description Obligatoria en el conteo presencial */
+            note?: string | null;
+            lines: components["schemas"]["InvLiquidationCountLine"][];
+        };
+        InvLiquidationAdjustmentRequest: {
+            /** Format: uuid */
+            custodyId: string;
+            /** @enum {string} */
+            reason: "BROKEN" | "LOST" | "COLD_CHAIN" | "REGISTRATION_ERROR" | "UNEXPLAINED";
+            /** @description Negativo = faltante */
+            signedVials: number;
+            note: string;
+        };
+        InvLiquidationCloseRequest: {
+            note?: string | null;
+            adjustments: components["schemas"]["InvLiquidationAdjustmentRequest"][];
+        };
+        InvLiquidationCancelRequest: {
+            note: string;
+        };
+        InvAdjustmentExplanationRequest: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            reason: "BROKEN" | "LOST" | "COLD_CHAIN" | "REGISTRATION_ERROR";
+            note: string;
+        };
+        InvLiquidationSummary: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            number: number;
+            /** Format: uuid */
+            vaccinatorId: string;
+            vaccinatorName: string;
+            /** Format: uuid */
+            campaignId: string | null;
+            campaignName: string | null;
+            /** @enum {string} */
+            status: "COUNTED" | "CLOSED" | "CANCELLED";
+            /** Format: date-time */
+            cutAt: string;
+            countedByName: string;
+            finishedByName: string | null;
+            /** Format: date-time */
+            finishedAt: string | null;
+        };
+        InvLiquidationVaccinator: {
+            /** Format: uuid */
+            vaccinatorId: string;
+            vaccinatorName: string;
+            heldVials: number;
+            lots: number;
+            /** Format: date-time */
+            lastCutAt: string | null;
+            /** Format: uuid */
+            openLiquidationId: string | null;
+            /** Format: int64 */
+            pendingIncidents: number;
+            /** Format: int64 */
+            unadoptedAssignments: number;
+        };
+        InvUnexplainedDifference: {
+            /** Format: uuid */
+            adjustmentId: string;
+            /** Format: uuid */
+            liquidationId: string;
+            /** Format: int64 */
+            liquidationNumber: number;
+            vaccinatorName: string;
+            vaccineName: string;
+            lotNumber: string;
+            signedVials: number;
+            note: string;
+            /** Format: date-time */
+            recordedAt: string;
+        };
+        InvLiquidationAdjustment: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            reason: "BROKEN" | "LOST" | "COLD_CHAIN" | "REGISTRATION_ERROR" | "UNEXPLAINED";
+            signedVials: number;
+            note: string;
+            recordedByName: string;
+            explanationReason: string | null;
+            explanationNote: string | null;
+            explainedByName: string | null;
+            /** Format: date-time */
+            explainedAt: string | null;
+        };
+        InvLiquidationLine: {
+            /** Format: uuid */
+            custodyId: string;
+            /** Format: uuid */
+            lotId: string;
+            vaccineName: string;
+            lotNumber: string;
+            /** Format: date */
+            expiresOn: string;
+            dosesPerVial: number;
+            /** @description Consumo no conciliable todavía; lo contado es evidencia */
+            multidose: boolean;
+            expired: boolean;
+            opening: number;
+            received: number;
+            adopted: number;
+            returned: number;
+            incidents: number;
+            consumed: number;
+            reversed: number;
+            /** @description Consumos de dosis anteriores al corte recibidos después de él */
+            lateMovements: number;
+            /** @description Consumos o reversiones de dosis de un corte anterior */
+            priorCorrections: number;
+            expected: number;
+            counted: number;
+            /** @description Contado menos esperado; nulo en multidosis */
+            difference: number | null;
+            openVials: number;
+            exhaustedVials: number;
+            discardedVials: number;
+            discardedDoses: number;
+            returnsInTransit: number;
+            toReceive: number;
+            /**
+             * Format: int64
+             * @description Dosis anteriores al corte recibidas después del cierre
+             */
+            lateDoses: number;
+            adjustments: components["schemas"]["InvLiquidationAdjustment"][];
+        };
+        InvLiquidationDoses: {
+            vaccineName: string;
+            /** @description Nulo = lote sin identificar */
+            lotNumber: string | null;
+            /** Format: int64 */
+            consumed: number;
+            /** Format: int64 */
+            documented: number;
+            /** Format: int64 */
+            multidosePending: number;
+            /** Format: int64 */
+            cancelled: number;
+        };
+        InvLiquidation: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            number: number;
+            /** Format: uuid */
+            vaccinatorId: string;
+            vaccinatorName: string;
+            /** Format: uuid */
+            campaignId: string | null;
+            campaignName: string | null;
+            /** @enum {string} */
+            status: "COUNTED" | "CLOSED" | "CANCELLED";
+            /** Format: date-time */
+            previousCutAt: string | null;
+            /** Format: date-time */
+            cutAt: string;
+            /** Format: uuid */
+            countedBy: string;
+            countedByName: string;
+            countNote: string | null;
+            /** Format: uuid */
+            finishedBy: string | null;
+            finishedByName: string | null;
+            /** Format: date-time */
+            finishedAt: string | null;
+            finishNote: string | null;
+            /** Format: int64 */
+            pendingIncidents: number;
+            lines: components["schemas"]["InvLiquidationLine"][];
+            doses: components["schemas"]["InvLiquidationDoses"][];
         };
         InvCustodyAdoption: {
             /** Format: uuid */
@@ -6609,6 +7527,11 @@ export interface components {
             /** Format: date-time */
             confirmedAt: string;
             confirmationNote: string;
+            /**
+             * @description Devolución confirmada o cuarentena reportada en campo (confirmed* = datos del reporte)
+             * @enum {string}
+             */
+            origin: "RETURN" | "FIELD";
         };
         InvQuarantinedReturnRequest: {
             /** Format: uuid */

@@ -9,6 +9,7 @@ import 'delivery_detail_page.dart';
 import 'delivery_ui.dart';
 import 'custody_page.dart';
 import 'my_custody_page.dart';
+import 'my_liquidation_page.dart' show PendingOperations;
 import 'custody_event_form_page.dart';
 import 'inventory_report.dart';
 import 'receipt_form_page.dart';
@@ -32,6 +33,7 @@ class InventoryPage extends StatefulWidget {
     this.institutionName,
     this.initialSubAction,
     this.onSubActionHandled,
+    this.pendingOperations,
   });
   final InventoryController controller;
   final String institutionId;
@@ -43,6 +45,7 @@ class InventoryPage extends StatefulWidget {
   final int initialTab;
   final String? initialSubAction;
   final VoidCallback? onSubActionHandled;
+  final PendingOperations? pendingOperations;
 
   @override
   State<InventoryPage> createState() => _InventoryPageState();
@@ -514,7 +517,7 @@ class _InventoryPageState extends State<InventoryPage> {
                 style: TextStyle(fontWeight: FontWeight.w700),
               ),
               subtitle: const Text(
-                'Frascos a tu cargo según el libro de custodia',
+                'Frascos a tu cargo, conteo y liquidaciones',
               ),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: _blocked
@@ -524,6 +527,7 @@ class _InventoryPageState extends State<InventoryPage> {
                         controller: widget.controller,
                         institutionId: widget.institutionId,
                         online: widget.online,
+                        pendingOperations: widget.pendingOperations,
                       ),
                     ),
             ),
@@ -582,7 +586,7 @@ class _InventoryPageState extends State<InventoryPage> {
                         Text(
                           widget.admin
                               ? 'Custodia y cierre'
-                              : 'Mi custodia y conteos',
+                              : 'Mi custodia por entrega',
                           style: const TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
@@ -593,7 +597,7 @@ class _InventoryPageState extends State<InventoryPage> {
                         Text(
                           widget.admin
                               ? 'Control de frascos en custodia y arqueo'
-                              : 'Revisa tu balance de frascos y conteos físicos',
+                              : 'Revisa la evidencia de cada entrega recibida',
                           style: const TextStyle(
                             fontSize: 12.5,
                             color: AppColors.slate,

@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../../../app/theme/app_theme.dart';
 import 'inventory_controller.dart';
+import 'my_liquidation_page.dart';
 
 /// «Mi custodia» (doc 18): frascos cerrados registrados a cargo del vacunador, por lote.
 ///
-/// Solo lectura y en línea. El saldo sale del libro de custodia: la recepción lo
-/// aumenta y una devolución o novedad lo descuenta al declararla. Todavía no
-/// descuenta dosis aplicadas. Si hay entregas anteriores sin adoptar, el saldo es
+/// En línea. El saldo sale del libro de custodia: lo aumenta la recepción y lo descuentan
+/// las devoluciones, las novedades y, con el consumo activo, las dosis monodosis. Desde
+/// aquí el vacunador cuenta su custodia para liquidarla (doc 20). Si hay entregas anteriores sin adoptar, el saldo es
 /// incompleto (no cero) hasta que el administrador las revise.
 class MyCustodyPage extends StatefulWidget {
   const MyCustodyPage({
@@ -15,10 +16,14 @@ class MyCustodyPage extends StatefulWidget {
     required this.controller,
     required this.institutionId,
     required this.online,
+    this.pendingOperations,
   });
   final InventoryController controller;
   final String institutionId;
   final bool online;
+
+  /// Registros locales sin confirmar: impiden contar.
+  final PendingOperations? pendingOperations;
 
   @override
   State<MyCustodyPage> createState() => _MyCustodyPageState();
@@ -52,6 +57,38 @@ class _MyCustodyPageState extends State<MyCustodyPage> {
       _loading = false;
     });
   }
+
+  Future<void> _count() async {
+    final sent = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => LiquidationCountPage(
+          controller: widget.controller,
+          institutionId: widget.institutionId,
+          pendingOperations: widget.pendingOperations,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (sent == true) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Conteo enviado. El administrador lo revisará.'),
+        ),
+      );
+    }
+    await _load();
+  }
+
+  void _openLiquidation(Map<String, dynamic> liquidation) =>
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => LiquidationDetailPage(
+            controller: widget.controller,
+            institutionId: widget.institutionId,
+            liquidationId: '${liquidation['id']}',
+          ),
+        ),
+      );
 
   Future<void> _openLedger(Map<String, dynamic> custody) async {
     final movements = await widget.controller.loadMyCustodyMovements(
@@ -125,6 +162,23 @@ class _MyCustodyPageState extends State<MyCustodyPage> {
                 ),
               for (final c in custodies)
                 _CustodyCard(custody: c, onTap: () => _openLedger(c)),
+              const SizedBox(height: 4),
+              FilledButton.icon(
+                onPressed: _count,
+                icon: const Icon(Icons.fact_check_outlined, size: 18),
+                label: const Text('Contar mi custodia'),
+              ),
+              if (widget.controller.myLiquidations.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                const Text('Mis liquidaciones',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                const SizedBox(height: 8),
+                for (final q in widget.controller.myLiquidations.take(10))
+                  LiquidationTile(
+                    liquidation: q,
+                    onTap: () => _openLiquidation(q),
+                  ),
+              ],
               if (widget.controller.myConsumptionIncidents.isNotEmpty) ...[
                 const SizedBox(height: 16),
                 const Text('Dosis por conciliar',
@@ -240,6 +294,8 @@ const _movementLabels = {
   'ADOPTION_CORRECTION_OUT': 'Corrección (−)',
   'CONSUMPTION_OPEN': 'Dosis aplicada (frasco abierto)',
   'CONSUMPTION_REVERSAL_IN': 'Consumo revertido',
+  'CUSTODY_ADJUSTMENT_IN': 'Ajuste de liquidación (+)',
+  'CUSTODY_ADJUSTMENT_OUT': 'Ajuste de liquidación (−)',
 };
 
 const _reasonLabels = {
@@ -248,6 +304,7 @@ const _reasonLabels = {
   'NO_BALANCE': 'Sin frascos en tu custodia',
   'CUSTODY_INCOMPLETE': 'Custodia incompleta',
   'EXPIRED_LOT': 'Lote vencido a la fecha de aplicación',
+  'AFTER_LIQUIDATION': 'Anterior a una liquidación ya cerrada',
 };
 
 class _IncidentTile extends StatelessWidget {

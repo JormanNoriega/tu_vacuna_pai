@@ -55,7 +55,7 @@ Future<void> tap(WidgetTester tester, String text) async {
 
 void main() {
   testWidgets(
-    'vacunador documenta conteo y descartes, sin cierre administrativo',
+    'vacunador no crea conteos por entrega ni cierres; los existentes se consultan',
     (tester) async {
       final c = Controller();
       await tester.pumpWidget(
@@ -73,28 +73,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(c.mine, isTrue);
       expect(find.text('Revisar y finalizar transferencia'), findsNothing);
-      await tap(tester, 'Registrar conteo y descartes');
-      final values = {
-        'Frascos cerrados que conservas': '3',
-        'Frascos abiertos que conservas': '1',
-        'Frascos agotados acumulados': '1',
-        'Frascos descartados acumulados': '0',
-        'Dosis descartadas acumuladas': '2',
-      };
-      for (final f in values.entries) {
-        final finder = find.widgetWithText(TextFormField, f.key);
-        await tester.ensureVisible(finder);
-        await tester.enterText(finder, f.value);
-      }
-      await tester.enterText(
-        find.widgetWithText(TextFormField, 'Evidencia y observaciones'),
-        'Conteo físico revisado',
-      );
-      await tap(tester, 'Guardar evidencia');
-      expect(c.postedResource, 'my-assignments/a/custody-counts');
-      expect(c.postedBodies.single['closedVials'], 3);
-      expect(c.postedBodies.single['discardedDoses'], 2);
-      expect(c.reads, 2);
+      expect(find.text('Registrar conteo y descartes'), findsNothing);
+      expect(find.textContaining('Mi custodia por lote'), findsOneWidget);
     },
   );
   testWidgets(

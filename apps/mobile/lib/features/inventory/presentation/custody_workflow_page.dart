@@ -133,7 +133,6 @@ class _CustodyWorkflowPageState extends State<CustodyWorkflowPage> {
     String title,
     String explanation, {
     Map<String, dynamic> fixed = const {},
-    bool count = false,
   }) => _open(
     CustodyRecordPage(
       controller: widget.controller,
@@ -143,7 +142,6 @@ class _CustodyWorkflowPageState extends State<CustodyWorkflowPage> {
       title: title,
       explanation: explanation,
       fixed: fixed,
-      count: count,
     ),
   );
 
@@ -673,7 +671,7 @@ class _CustodyWorkflowPageState extends State<CustodyWorkflowPage> {
                             border: Border.all(color: const Color(0xFFE2E8F0)),
                           ),
                           child: const Text(
-                            'Todavía no hay conteo físico documentado.',
+                            'Sin conteo por entrega: ahora se cuenta toda la custodia en «Mi custodia por lote».',
                             style: TextStyle(
                               fontSize: 13,
                               color: AppColors.slate,
@@ -774,27 +772,6 @@ class _CustodyWorkflowPageState extends State<CustodyWorkflowPage> {
                       ],
                       if (!widget.admin && (d['receivedVials'] as num? ?? 0) > 0) ...[
                         const SizedBox(height: 14),
-                        SizedBox(
-                          width: double.infinity,
-                          height: 48,
-                          child: FilledButton.icon(
-                            onPressed: () => _record(
-                              'custody-counts',
-                              'Registrar conteo',
-                              'Documenta el conteo actual y los acumulados de esta entrega. No abre frascos, no descuenta existencias y no autoriza conservar ni usar un producto.',
-                              count: true,
-                            ),
-                            icon: const Icon(Icons.add_task_rounded, size: 18),
-                            label: const Text('Registrar conteo y descartes'),
-                            style: FilledButton.styleFrom(
-                              backgroundColor: const Color(0xFF1E60EC),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 10),
                         SizedBox(
                           width: double.infinity,
                           height: 46,
@@ -1126,7 +1103,7 @@ class _CustodyWorkflowPageState extends State<CustodyWorkflowPage> {
 }
 
 String custodyStateLabel(Object? value) => switch (value) {
-  'COUNT_REQUIRED' => 'Pendiente de conteo',
+  'COUNT_REQUIRED' => 'Sin conteo por entrega',
   'REQUIRES_REVIEW' => 'Diferencias o anulaciones por revisar',
   'REVIEW_REQUIRED' => 'Conteo pendiente de revisión',
   'REVIEWED_CUSTODY_CONTINUES' =>

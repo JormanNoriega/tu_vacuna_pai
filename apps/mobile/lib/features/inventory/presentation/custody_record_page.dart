@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../core/utils/uuid.dart';
 import 'inventory_controller.dart';
@@ -14,12 +13,10 @@ class CustodyRecordPage extends StatefulWidget {
     required this.title,
     required this.explanation,
     this.fixed = const {},
-    this.count = false,
   });
   final InventoryController controller;
   final String institutionId, resource, title, explanation;
   final Map<String, dynamic> fixed;
-  final bool count;
   @override
   State<CustodyRecordPage> createState() => _CustodyRecordPageState();
 }
@@ -27,16 +24,6 @@ class CustodyRecordPage extends StatefulWidget {
 class _CustodyRecordPageState extends State<CustodyRecordPage> {
   final _form = GlobalKey<FormState>();
   final _note = TextEditingController();
-  final _fields = {
-    'closedVials': ('Frascos cerrados que conservas', TextEditingController()),
-    'openVials': ('Frascos abiertos que conservas', TextEditingController()),
-    'exhaustedVials': ('Frascos agotados acumulados', TextEditingController()),
-    'discardedVials': (
-      'Frascos descartados acumulados',
-      TextEditingController(),
-    ),
-    'discardedDoses': ('Dosis descartadas acumuladas', TextEditingController()),
-  };
   Map<String, dynamic>? _request;
   bool _busy = false, _exit = false;
   String? _error;
@@ -44,9 +31,6 @@ class _CustodyRecordPageState extends State<CustodyRecordPage> {
   @override
   void dispose() {
     _note.dispose();
-    for (final f in _fields.values) {
-      f.$2.dispose();
-    }
     super.dispose();
   }
 
@@ -84,8 +68,6 @@ class _CustodyRecordPageState extends State<CustodyRecordPage> {
       'id': uuidV4(),
       ...widget.fixed,
       'note': _note.text.trim(),
-      if (widget.count)
-        for (final f in _fields.entries) f.key: int.parse(f.value.$2.text),
     };
     setState(() {
       _busy = true;
@@ -126,28 +108,6 @@ class _CustodyRecordPageState extends State<CustodyRecordPage> {
             padding: const EdgeInsets.all(24),
             children: [
               Text(widget.explanation),
-              if (widget.count) ...[
-                const SizedBox(height: 12),
-                const Text(
-                  'Cuenta únicamente los frascos de esta entrega. No incluyas los ya declarados como devolución, pérdida o cuarentena. Los acumulados sustituyen el conteo anterior: no se suman entre sí. Usa cero solo cuando lo hayas comprobado.',
-                ),
-                for (final f in _fields.values) ...[
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: f.$2,
-                    enabled: _request == null,
-                    decoration: InputDecoration(labelText: f.$1),
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    validator: (v) {
-                      final n = int.tryParse(v ?? '');
-                      return n == null || n < 0 || n > 2147483647
-                          ? 'Indica una cantidad entera, incluido cero si corresponde.'
-                          : null;
-                    },
-                  ),
-                ],
-              ],
               const SizedBox(height: 24),
               TextFormField(
                 controller: _note,

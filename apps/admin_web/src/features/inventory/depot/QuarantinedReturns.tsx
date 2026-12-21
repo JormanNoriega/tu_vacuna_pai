@@ -9,31 +9,32 @@ import { useInvPost, useQuarantinedReturns } from '../api'
 import type { QuarantinedReturn } from '../types'
 
 /**
- * Devoluciones confirmadas en cuarentena que aún no suman al saldo en cuarentena del
- * depósito. Se incorporan una a una, de forma explícita (no hay migración por suposición).
+ * Devoluciones confirmadas en cuarentena y frascos que un vacunador reportó en cuarentena en campo,
+ * que aún no suman al saldo en cuarentena del depósito. Se incorporan una a una, de forma explícita (no hay migración por suposición).
  */
 export function QuarantinedReturns({ institutionId, canWrite }: { institutionId: string; canWrite: boolean }) {
   const items = useQuarantinedReturns(institutionId)
   const [selected, setSelected] = useState<QuarantinedReturn | null>(null)
-  if (items.isError) return <ErrorBanner message={`No se pudieron consultar las devoluciones en cuarentena: ${items.error.message}`} onRetry={() => void items.refetch()} />
+  if (items.isError) return <ErrorBanner message={`No se pudieron consultar los frascos en cuarentena: ${items.error.message}`} onRetry={() => void items.refetch()} />
   if (!items.data || items.data.length === 0) return null
   return (
     <Card className="p-0">
-      <CardHeader title="Devoluciones en cuarentena por incorporar"
-        description="Se confirmaron como no aptas para uso inmediato, pero todavía no figuran en el saldo en cuarentena del depósito." />
-      <Table head={['Confirmada', 'Vacuna / lote', 'Vence', 'Frascos', 'Nota de confirmación', '']}>
+      <CardHeader title="En cuarentena, sin recibir en el depósito"
+        description="Devoluciones no aptas y frascos que un vacunador puso en cuarentena. Todavía no figuran en el saldo en cuarentena del depósito." />
+      <Table head={['Registrada', 'Origen', 'Vacuna / lote', 'Vence', 'Frascos', 'Nota', '']}>
         {items.data.map((r) => (
           <tr key={r.eventId}>
             <td className="whitespace-nowrap">{formatDateTime(r.confirmedAt)}</td>
+            <td>{r.origin === 'FIELD' ? 'Reportada en campo' : 'Devolución'}</td>
             <td><p>{r.vaccineName}</p><p className="font-mono text-xs text-muted">{r.lotNumber}</p></td>
             <td className="whitespace-nowrap">{formatDate(r.expiresOn)}</td>
             <td className="font-mono tabular-nums">{r.vials}</td>
             <td className="text-muted">{r.confirmationNote}</td>
-            <td className="text-right">{canWrite && <Button variant="secondary" onClick={() => setSelected(r)}>Incorporar</Button>}</td>
+            <td className="text-right">{canWrite && <Button variant="secondary" onClick={() => setSelected(r)}>Recibir</Button>}</td>
           </tr>
         ))}
       </Table>
-      <Dialog open={selected !== null} onClose={() => setSelected(null)} title="Incorporar a cuarentena">
+      <Dialog open={selected !== null} onClose={() => setSelected(null)} title="Recibir en cuarentena">
         {selected && <IncorporateForm institutionId={institutionId} item={selected} onClose={() => setSelected(null)} />}
       </Dialog>
     </Card>
@@ -63,7 +64,7 @@ function IncorporateForm({ institutionId, item, onClose }: { institutionId: stri
       {post.isError && <ErrorBanner message={post.error.message} />}
       <div className="flex justify-end gap-2">
         <Button variant="secondary" onClick={onClose}>Cancelar</Button>
-        <Button type="submit" disabled={post.isPending}>{post.isPending ? 'Registrando…' : 'Incorporar'}</Button>
+        <Button type="submit" disabled={post.isPending}>{post.isPending ? 'Registrando…' : 'Recibir'}</Button>
       </div>
     </form>
   )

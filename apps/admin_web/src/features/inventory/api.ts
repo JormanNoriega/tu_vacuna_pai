@@ -7,6 +7,7 @@ import type {
   Lot, Movement, Participant, PendingClinicalLot, PendingFollowUp, QuarantinedReturn,
   Custody, CustodyAdoption, CustodyMovement, DeliveryAct, PendingHistorical,
   ConsumptionActivation, DoseReconciliation,
+  Liquidation, LiquidationSheet, LiquidationSummary, LiquidationVaccinator, UnexplainedDifference,
 } from './types'
 
 const base = (institutionId: string) => `/institutions/${encodeURIComponent(institutionId)}/inventory`
@@ -104,6 +105,25 @@ export const useReconciliation = (i: string, filter: ReconciliationFilter) =>
   useInv(i, ['consumption', 'reconciliation', filter], () =>
     unwrap<DoseReconciliation[]>(api.GET('/institutions/{institutionId}/inventory/consumption/reconciliation',
       { params: { path: { institutionId: i }, query: { filter } } })))
+
+// Liquidación de la custodia (etapa 4).
+export const useLiquidations = (i: string, campaignId?: string) =>
+  useInv(i, ['liquidations', 'list', campaignId ?? ''], () =>
+    unwrap<LiquidationSummary[]>(api.GET('/institutions/{institutionId}/inventory/liquidations',
+      { params: { path: { institutionId: i }, query: { campaignId } } })))
+export const useLiquidation = (i: string, id: string) =>
+  useInv(i, ['liquidations', 'detail', id], () =>
+    unwrap<Liquidation>(api.GET('/institutions/{institutionId}/inventory/liquidations/{id}', { params: { path: { institutionId: i, id } } })))
+export const useLiquidationVaccinators = (i: string) =>
+  useInv(i, ['liquidations', 'vaccinators'], () =>
+    unwrap<LiquidationVaccinator[]>(api.GET('/institutions/{institutionId}/inventory/liquidations/vaccinators', P(i))))
+export const useUnexplainedDifferences = (i: string) =>
+  useInv(i, ['liquidations', 'unexplained'], () =>
+    unwrap<UnexplainedDifference[]>(api.GET('/institutions/{institutionId}/inventory/liquidations/unexplained', P(i))))
+export const useLiquidationSheet = (i: string, vaccinatorId: string) =>
+  useInv(i, ['liquidations', 'sheet', vaccinatorId], () =>
+    unwrap<LiquidationSheet>(api.GET('/institutions/{institutionId}/inventory/liquidations/sheet',
+      { params: { path: { institutionId: i }, query: { vaccinatorId } } })))
 
 /**
  * Escritura de inventario. El cuerpo lleva su propio UUID (id/movementId/operationId)

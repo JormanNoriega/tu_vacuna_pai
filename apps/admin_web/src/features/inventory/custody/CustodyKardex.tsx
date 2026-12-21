@@ -28,7 +28,7 @@ export function CustodyKardex({ institutionId, custody, canWrite }: { institutio
         {rows.map((m) => (
           <tr key={m.id}>
             <td className="whitespace-nowrap">{formatDateTime(m.recordedAt)}</td>
-            <td>{custodyMovementLabel[m.kind] ?? m.kind}</td>
+            <td>{custodyMovementLabel[m.kind] ?? m.kind}{m.liquidationNumber != null && ` N.º ${m.liquidationNumber}`}</td>
             <td className={`font-mono tabular-nums ${m.signedVials < 0 ? 'text-danger' : 'text-primary'}`}>{m.signedVials > 0 ? '+' : '−'}{Math.abs(m.signedVials)}</td>
             <td className="font-mono tabular-nums">{m.balanceAfter}</td>
             <td className="text-muted">{m.recordedByName}</td>

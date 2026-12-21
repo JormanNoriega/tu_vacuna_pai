@@ -24,7 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>Una entrega {@code HISTORICAL} (con recepciones o novedades anteriores a la etapa 2) no mueve la
  * custodia hasta que un administrador adopta su residuo; mientras tanto la custodia es incompleta,
  * no cero. El consumo de dosis (etapa 3) lo registra {@link DoseConsumptionService} con sus propios
- * movimientos sobre este libro. No certifica aptitud sanitaria.
+ * movimientos sobre este libro, y los ajustes de una liquidación (etapa 4), {@link LiquidationService}.
+ * No certifica aptitud sanitaria.
  */
 @Service
 public class CustodyLedgerService {
@@ -42,13 +43,14 @@ public class CustodyLedgerService {
 
   public static final Set<String> MOVEMENT_KINDS = Set.of("RECEIPT_IN", "RETURN_OUT", "INCIDENT_OUT",
       "HISTORICAL_OPENING", "ADOPTION_CORRECTION_IN", "ADOPTION_CORRECTION_OUT", "CONSUMPTION_OPEN",
-      "CONSUMPTION_REVERSAL_IN");
+      "CONSUMPTION_REVERSAL_IN", "CUSTODY_ADJUSTMENT_IN", "CUSTODY_ADJUSTMENT_OUT");
 
   /** Signo del movimiento sobre {@code held_vials}. */
   public static int sign(String kind) {
     return switch (kind) {
-      case "RECEIPT_IN", "HISTORICAL_OPENING", "ADOPTION_CORRECTION_IN", "CONSUMPTION_REVERSAL_IN" -> 1;
-      case "RETURN_OUT", "INCIDENT_OUT", "ADOPTION_CORRECTION_OUT", "CONSUMPTION_OPEN" -> -1;
+      case "RECEIPT_IN", "HISTORICAL_OPENING", "ADOPTION_CORRECTION_IN", "CONSUMPTION_REVERSAL_IN",
+          "CUSTODY_ADJUSTMENT_IN" -> 1;
+      case "RETURN_OUT", "INCIDENT_OUT", "ADOPTION_CORRECTION_OUT", "CONSUMPTION_OPEN", "CUSTODY_ADJUSTMENT_OUT" -> -1;
       default -> throw new IllegalArgumentException("Movimiento de custodia desconocido: " + kind);
     };
   }
@@ -302,7 +304,7 @@ public class CustodyLedgerService {
   public record Movement(UUID id, String kind, int vials, int signedVials, int balanceAfter,
       UUID assignmentId, UUID receiptId, UUID custodyEventId, UUID adoptionId, String note,
       UUID recordedBy, String recordedByName, Instant recordedAt, UUID openVialId, Long vialNumber,
-      UUID doseId) {}
+      UUID doseId, Long liquidationNumber) {}
 
   @Transactional(readOnly = true)
   public List<Movement> kardex(UUID actor, UUID institution, UUID custodyId) {
@@ -322,29 +324,32 @@ public class CustodyLedgerService {
 
   private List<Movement> queryKardex(UUID institutionId, UUID custodyId) {
     record Raw(UUID id, String kind, int vials, UUID assignment, UUID receipt, UUID event, UUID adoption,
-        String note, UUID by, String byName, Instant at, UUID vial, Long vialNumber, UUID dose) {}
+        String note, UUID by, String byName, Instant at, UUID vial, Long vialNumber, UUID dose, Long liquidation) {}
     // La dosis de un frasco sale de su resolución o de la decisión «consumir ahora» que lo abrió.
     var raws = db.query("""
         SELECT m.id, m.kind, m.vial_count, m.assignment_id, m.receipt_id, m.custody_event_id, m.adoption_id,
           m.note, m.recorded_by, u.full_name, m.recorded_at, m.open_vial_id, v.vial_number,
           COALESCE((SELECT r.dose_id FROM app.inventory_dose_resolutions r WHERE r.open_vial_id = m.open_vial_id),
             (SELECT a.dose_id FROM app.inventory_dose_resolution_actions a
-              WHERE a.open_vial_id = m.open_vial_id AND a.action = 'CONSUME_NOW')) AS dose_id
+              WHERE a.open_vial_id = m.open_vial_id AND a.action = 'CONSUME_NOW')) AS dose_id,
+          (SELECT q.number FROM app.inventory_liquidation_adjustments j JOIN app.inventory_liquidations q
+            ON q.id = j.liquidation_id WHERE j.id = m.adjustment_id) AS liquidation_number
         FROM app.inventory_custody_movements m JOIN app.users u ON u.id = m.recorded_by
         LEFT JOIN app.inventory_open_vials v ON v.id = m.open_vial_id
-        WHERE m.institution_id = ? AND m.custody_id = ? ORDER BY m.recorded_at, m.id
+        WHERE m.institution_id = ? AND m.custody_id = ? ORDER BY m.sequence
         """, (rs, n) -> new Raw(rs.getObject(1, UUID.class), rs.getString(2), rs.getInt(3),
             rs.getObject(4, UUID.class), rs.getObject(5, UUID.class), rs.getObject(6, UUID.class),
             rs.getObject(7, UUID.class), rs.getString(8), rs.getObject(9, UUID.class), rs.getString(10),
             rs.getTimestamp(11).toInstant(), rs.getObject(12, UUID.class), (Long) rs.getObject(13),
-            rs.getObject(14, UUID.class)), institutionId, custodyId);
+            rs.getObject(14, UUID.class), (Long) rs.getObject(15)), institutionId, custodyId);
     var result = new ArrayList<Movement>(raws.size());
     int balance = 0;
     for (var r : raws) {
       int signed = sign(r.kind()) * r.vials();
       balance += signed;
       result.add(new Movement(r.id(), r.kind(), r.vials(), signed, balance, r.assignment(), r.receipt(),
-          r.event(), r.adoption(), r.note(), r.by(), r.byName(), r.at(), r.vial(), r.vialNumber(), r.dose()));
+          r.event(), r.adoption(), r.note(), r.by(), r.byName(), r.at(), r.vial(), r.vialNumber(), r.dose(),
+          r.liquidation()));
     }
     return result;
   }

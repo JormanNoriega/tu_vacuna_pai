@@ -219,6 +219,15 @@ Diseño e implementación en el [doc 19](19-diseno-etapa-3-consumo.md#13-impleme
 | H6 | Corregido: el consumo descuenta la custodia, así que una devolución ya no puede superar lo que queda tras aplicar. |
 | — | Lote vencido: el móvil impide elegirlo; si llega una dosis aplicada con lote vencido, se conserva con la incidencia crítica `EXPIRED_LOT`. |
 
+### Estado tras la etapa 4 (2026-12-20)
+
+Diseño e implementación en el [doc 20](20-diseno-etapa-4-liquidacion.md#15-implementación-2026-12-20).
+
+| # | Resultado |
+|---|---|
+| — | Liquidación por vacunador: conteo físico con corte exacto, diferencias con motivo, ajustes en el libro y acta. Los multidosis quedan como evidencia, sin diferencia, hasta definir sus reglas. |
+| — | La cuarentena en campo ya tiene destino: el depósito la recibe físicamente. |
+
 ---
 
 ## 9. Riesgos de sincronización offline

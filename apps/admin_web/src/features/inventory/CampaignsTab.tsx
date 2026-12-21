@@ -5,25 +5,18 @@ import { Dialog } from '../../components/Dialog'
 import { Card, CardHeader, EmptyState, ErrorBanner, Field, Input, Select, StatusBadge, Table, TableFooter } from '../../components/ui'
 import { useOperationId } from '../../components/useOperationId'
 import { formatDate } from '../../lib/dates'
-import { useCampaigns, useInvPost, useParticipants } from './api'
-import type { Campaign } from './types'
+import { useCampaigns, useInvPost, useLiquidations, useParticipants } from './api'
+import { liquidationStatusLabel, type Campaign } from './types'
 import { useVaccinators } from './useVaccinators'
 
 export function CampaignsTab({ institutionId, canWrite }: { institutionId: string; canWrite: boolean }) {
   const campaigns = useCampaigns(institutionId)
-  const post = useInvPost<Record<string, never>>(institutionId)
   const [creating, setCreating] = useState(false)
   const [team, setTeam] = useState<Campaign | null>(null)
-
-  function finish(c: Campaign) {
-    if (window.confirm(`¿Finalizar la jornada "${c.name}"? No se podrán asociar nuevas entregas.`)) {
-      post.mutate({ resource: `campaigns/${encodeURIComponent(c.id)}/finish`, body: {} })
-    }
-  }
+  const [finishing, setFinishing] = useState<Campaign | null>(null)
 
   return (
     <div className="space-y-4">
-      {post.isError && <ErrorBanner message={post.error.message} />}
       <Card className="p-0">
         <CardHeader
           title="Jornadas"
@@ -44,7 +37,7 @@ export function CampaignsTab({ institutionId, canWrite }: { institutionId: strin
                 <td className="px-3 py-2"><StatusBadge status={c.status} /></td>
                 <td className="space-x-2 whitespace-nowrap px-3 py-2 text-right">
                   <Button variant="secondary" onClick={() => setTeam(c)}>Equipo</Button>
-                  {canWrite && c.status === 'ACTIVE' && <Button variant="secondary" disabled={post.isPending} onClick={() => finish(c)}>Finalizar</Button>}
+                  {canWrite && c.status === 'ACTIVE' && <Button variant="secondary" onClick={() => setFinishing(c)}>Finalizar</Button>}
                 </td>
               </tr>
             ))}
@@ -61,6 +54,43 @@ export function CampaignsTab({ institutionId, canWrite }: { institutionId: strin
       <Dialog open={team !== null} onClose={() => setTeam(null)} title={`Equipo · ${team?.name ?? ''}`}>
         {team && <TeamPanel institutionId={institutionId} campaign={team} canWrite={canWrite} />}
       </Dialog>
+      <Dialog open={finishing !== null} onClose={() => setFinishing(null)} title={`Finalizar · ${finishing?.name ?? ''}`}>
+        {finishing && <FinishPanel institutionId={institutionId} campaign={finishing} onClose={() => setFinishing(null)} />}
+      </Dialog>
+    </div>
+  )
+}
+
+/** Avisa quién no ha liquidado, sin bloquear: la liquidación abarca toda la custodia, no solo la jornada. */
+function FinishPanel({ institutionId, campaign, onClose }: { institutionId: string; campaign: Campaign; onClose: () => void }) {
+  const participants = useParticipants(institutionId, campaign.id)
+  const liquidations = useLiquidations(institutionId, campaign.id)
+  const post = useInvPost<Record<string, never>>(institutionId)
+  const failed = participants.isError || liquidations.isError
+  const settled = new Set((liquidations.data ?? []).filter((q) => q.status === 'CLOSED').map((q) => q.vaccinatorId))
+  const missing = (participants.data ?? []).filter((p) => !settled.has(p.id))
+
+  async function finish() {
+    try {
+      await post.mutateAsync({ resource: `campaigns/${encodeURIComponent(campaign.id)}/finish`, body: {} })
+      onClose()
+    } catch { /* post.error */ }
+  }
+
+  return (
+    <div className="space-y-4 text-sm">
+      <p className="text-muted">Al finalizar no se podrán asociar nuevas entregas a esta jornada.</p>
+      {failed && <ErrorBanner message="No se pudo comprobar quién ha liquidado su custodia." onRetry={() => { void participants.refetch(); void liquidations.refetch() }} />}
+      {!failed && participants.data && liquidations.data && missing.length > 0 && (
+        <p className="rounded-lg bg-warning-container px-4 py-3 text-warning">
+          {missing.map((p) => p.name).join(', ')}: sin liquidación cerrada para esta jornada. Puedes finalizar y liquidar después.
+        </p>
+      )}
+      {post.isError && <ErrorBanner message={post.error.message} />}
+      <div className="flex justify-end gap-2">
+        <Button variant="secondary" onClick={onClose}>Cancelar</Button>
+        <Button disabled={post.isPending || (!failed && (participants.isPending || liquidations.isPending))} onClick={() => void finish()}>Finalizar jornada</Button>
+      </div>
     </div>
   )
 }
@@ -100,6 +130,9 @@ function CampaignForm({ institutionId, onClose }: { institutionId: string; onClo
 
 function TeamPanel({ institutionId, campaign, canWrite }: { institutionId: string; campaign: Campaign; canWrite: boolean }) {
   const participants = useParticipants(institutionId, campaign.id)
+  const liquidations = useLiquidations(institutionId, campaign.id)
+  // La lista viene de la más reciente a la más antigua; un conteo anulado no cuenta.
+  const statusOf = (id: string) => liquidations.data?.find((q) => q.vaccinatorId === id && q.status !== 'CANCELLED')?.status
   const { active } = useVaccinators(institutionId)
   const post = useInvPost<Schemas['InvParticipantRequest']>(institutionId)
   const [vaccinatorId, setVaccinatorId] = useState('')
@@ -109,7 +142,14 @@ function TeamPanel({ institutionId, campaign, canWrite }: { institutionId: strin
     <div className="space-y-4">
       {participants.isError && <ErrorBanner message={participants.error.message} onRetry={() => void participants.refetch()} />}
       <ul className="divide-y divide-line rounded-md border border-line">
-        {participants.data?.map((p) => <li key={p.id} className="px-3 py-2 text-sm">{p.name}</li>)}
+        {participants.data?.map((p) => (
+          <li key={p.id} className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
+            {p.name}
+            {liquidations.data && (statusOf(p.id)
+              ? <StatusBadge status={statusOf(p.id)} label={`Liquidación: ${liquidationStatusLabel[statusOf(p.id)!]!.toLowerCase()}`} />
+              : <span className="text-xs text-muted">Sin liquidar</span>)}
+          </li>
+        ))}
         {participants.data?.length === 0 && <li className="px-3 py-2 text-sm text-muted">Sin participantes.</li>}
       </ul>
       {canWrite && campaign.status === 'ACTIVE' && (

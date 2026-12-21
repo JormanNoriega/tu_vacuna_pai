@@ -26,7 +26,10 @@ import org.springframework.transaction.annotation.Transactional;
  * verificadas). Un lote vencido nunca rechaza la dosis: produce la incidencia crítica
  * {@code EXPIRED_LOT}, también antes de la activación.
  *
- * <p>Orden de bloqueo: resolución → custodia → frasco. Las operaciones de entrega bloquean
+ * <p>Una dosis aplicada antes del corte de una liquidación ya cerrada no descuenta: el cierre igualó el
+ * libro a lo contado. Queda como incidencia {@code AFTER_LIQUIDATION} enlazada a ese cierre (doc 20).
+ *
+ * <p>Orden de bloqueo: resolución → vacunador (compartido) → custodia → frasco. Las operaciones de entrega bloquean
  * entrega → custodia; ninguna bloquea custodia y luego entrega, así que no hay ciclos.
  */
 @Service
@@ -53,6 +56,8 @@ public class DoseConsumptionService implements DoseLogisticsPolicy {
     Objects.requireNonNull(dose.doseId(), "doseId");
     // Idempotencia duradera: la PK es la dosis. Un reintento (aun purgado processed_operations) no repite.
     if (exists("SELECT COUNT(*) FROM app.inventory_dose_resolutions WHERE dose_id = ?", dose.doseId())) return;
+    // Antes de cualquier custodia: un conteo o un cierre espera a la atención completa, o ella a él.
+    LiquidationService.lockVaccinator(db, dose.institutionId(), dose.vaccinatorId(), false);
     var lot = dose.lot();
     String note = dose.declaredNote();
     if (lot != null && lot.expired()) {
@@ -82,6 +87,11 @@ public class DoseConsumptionService implements DoseLogisticsPolicy {
     UUID custodyId = custody == null ? null : custody.id();
     if (dosesPerVial > 1) {
       insertResolution(dose, lotId, custodyId, null, "MULTIDOSE_PENDING", null, note, actorId);
+      return;
+    }
+    UUID closedCut = custody == null ? null : closedLiquidation(custodyId, dose.appliedAt());
+    if (closedCut != null) {
+      insertResolution(dose, lotId, custodyId, null, "INCIDENT", "AFTER_LIQUIDATION", note, closedCut, actorId);
       return;
     }
     if (custody != null && custody.held() > 0) {
@@ -254,7 +264,7 @@ public class DoseConsumptionService implements DoseLogisticsPolicy {
   public record Reconciliation(UUID doseId, UUID attentionId, UUID vaccinatorId, String vaccinatorName,
       UUID vaccineId, String vaccineName, UUID lotId, String lotNumber, LocalDate expiresOn, String outcome,
       String reason, boolean critical, String declaredNote, Instant appliedAt, Instant recordedAt,
-      boolean doseCancelled, String state, Long vialNumber, List<Action> actions) {}
+      boolean doseCancelled, String state, Long vialNumber, Long liquidationNumber, List<Action> actions) {}
 
   public record Action(UUID id, String action, Long vialNumber, String note, UUID recordedBy,
       String recordedByName, Instant recordedAt) {}
@@ -307,7 +317,7 @@ public class DoseConsumptionService implements DoseLogisticsPolicy {
             COALESCE(r.lot_id, d.inventory_lot_id, p.resolved_lot_id) AS lot_id,
             COALESCE(l.lot_number, d.lot_number) AS lot_number, COALESCE(l.expires_on, p.expires_on) AS expires_on,
             r.outcome, r.reason, r.declared_note, r.applied_at, r.recorded_at, (d.status = 'CANCELLED' OR t.status = 'CANCELLED') AS cancelled,
-            v.vial_number, %s AS state
+            v.vial_number, q.number AS liquidation_number, %s AS state
           FROM app.inventory_dose_resolutions r
           JOIN app.applied_doses d ON d.id = r.dose_id
           JOIN app.attentions t ON t.id = d.attention_id
@@ -315,6 +325,7 @@ public class DoseConsumptionService implements DoseLogisticsPolicy {
           LEFT JOIN app.clinical_provisional_lots p ON p.id = d.provisional_lot_id
           LEFT JOIN app.inventory_lots l ON l.id = COALESCE(r.lot_id, d.inventory_lot_id, p.resolved_lot_id)
           LEFT JOIN app.inventory_open_vials v ON v.id = r.open_vial_id
+          LEFT JOIN app.inventory_liquidations q ON q.id = r.liquidation_id
           WHERE r.institution_id = ?) s
         WHERE true %s
         ORDER BY (s.reason = 'EXPIRED_LOT') DESC NULLS LAST, s.applied_at DESC, s.dose_id
@@ -326,10 +337,11 @@ public class DoseConsumptionService implements DoseLogisticsPolicy {
         rs.getString("lot_number"), rs.getObject("expires_on", LocalDate.class), rs.getString("outcome"),
         rs.getString("reason"), "EXPIRED_LOT".equals(rs.getString("reason")), rs.getString("declared_note"),
         rs.getTimestamp("applied_at").toInstant(), rs.getTimestamp("recorded_at").toInstant(),
-        rs.getBoolean("cancelled"), rs.getString("state"), (Long) rs.getObject("vial_number"), List.of()), args.toArray());
+        rs.getBoolean("cancelled"), rs.getString("state"), (Long) rs.getObject("vial_number"),
+        (Long) rs.getObject("liquidation_number"), List.of()), args.toArray());
     return rows.stream().map(r -> new Reconciliation(r.doseId(), r.attentionId(), r.vaccinatorId(), r.vaccinatorName(),
         r.vaccineId(), r.vaccineName(), r.lotId(), r.lotNumber(), r.expiresOn(), r.outcome(), r.reason(), r.critical(),
-        r.declaredNote(), r.appliedAt(), r.recordedAt(), r.doseCancelled(), r.state(), r.vialNumber(),
+        r.declaredNote(), r.appliedAt(), r.recordedAt(), r.doseCancelled(), r.state(), r.vialNumber(), r.liquidationNumber(),
         actions(r.doseId()))).toList();
   }
 
@@ -392,13 +404,26 @@ public class DoseConsumptionService implements DoseLogisticsPolicy {
     db.update("UPDATE app.inventory_custodies SET held_vials = ? WHERE id = ?", held, custody.id());
   }
 
+  /** Primera liquidación cerrada de la custodia cuyo corte incluye {@code appliedAt}. */
+  private UUID closedLiquidation(UUID custody, Instant appliedAt) {
+    return single(db.query("SELECT q.id FROM app.inventory_liquidation_lines n JOIN app.inventory_liquidations q "
+        + "ON q.id = n.liquidation_id WHERE n.custody_id = ? AND q.status = 'CLOSED' AND q.cut_at >= ? "
+        + "ORDER BY q.cut_at LIMIT 1", (rs, n) -> rs.getObject(1, UUID.class), custody,
+        java.sql.Timestamp.from(appliedAt)));
+  }
+
   private void insertResolution(RegisteredDose dose, UUID lot, UUID custody, UUID vial, String outcome, String reason,
       String note, UUID actor) {
+    insertResolution(dose, lot, custody, vial, outcome, reason, note, null, actor);
+  }
+
+  private void insertResolution(RegisteredDose dose, UUID lot, UUID custody, UUID vial, String outcome, String reason,
+      String note, UUID liquidation, UUID actor) {
     db.update("INSERT INTO app.inventory_dose_resolutions (dose_id, institution_id, vaccinator_id, vaccine_id, lot_id, "
-            + "custody_id, open_vial_id, outcome, reason, declared_note, applied_at, recorded_by) "
-            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            + "custody_id, open_vial_id, outcome, reason, declared_note, applied_at, liquidation_id, recorded_by) "
+            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         dose.doseId(), dose.institutionId(), dose.vaccinatorId(), dose.vaccineId(), lot, custody, vial, outcome, reason,
-        declared(note), java.sql.Timestamp.from(dose.appliedAt()), actor);
+        declared(note), java.sql.Timestamp.from(dose.appliedAt()), liquidation, actor);
   }
 
   private void insertAction(UUID id, UUID institution, UUID dose, String action, UUID lot, UUID vaccinator,

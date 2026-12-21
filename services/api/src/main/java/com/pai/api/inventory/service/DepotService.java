@@ -418,35 +418,43 @@ public class DepotService {
     });
   }
 
-  /** Devolución confirmada en cuarentena que todavía no se incorporó al saldo del depósito. */
+  /**
+   * Frascos en cuarentena que todavía no se recibieron en el saldo del depósito. {@code origin}:
+   * {@code RETURN} (devolución confirmada como no apta) o {@code FIELD} (cuarentena reportada por el
+   * vacunador; {@code confirmed*} son entonces los datos de su reporte).
+   */
   public record QuarantinedReturn(UUID eventId, UUID assignmentId, UUID lotId, String vaccineName,
       String lotNumber, LocalDate expiresOn, int vials, UUID confirmedBy, Instant confirmedAt,
-      String confirmationNote) {}
+      String confirmationNote, String origin) {}
 
-  /** Devoluciones confirmadas como {@code RETURN_QUARANTINED} sin incorporar. */
+  /** Devoluciones {@code RETURN_QUARANTINED} y novedades {@code INCIDENT_QUARANTINED} sin incorporar. */
   @Transactional(readOnly = true)
   public List<QuarantinedReturn> listPendingQuarantinedReturns(UUID actor, UUID institution) {
     UUID institutionId = authorize(actor, institution, "INVENTORY_READ");
     return db.query("""
         SELECT e.id, e.assignment_id, e.lot_id, v.name AS vaccine_name, l.lot_number, l.expires_on,
-          e.vial_count, e.confirmed_by, e.confirmed_at, e.confirmation_note
+          e.vial_count, COALESCE(e.confirmed_by, e.reported_by) AS confirmed_by,
+          COALESCE(e.confirmed_at, e.reported_at) AS confirmed_at,
+          COALESCE(e.confirmation_note, e.report_note) AS confirmation_note,
+          CASE e.status WHEN 'INCIDENT_QUARANTINED' THEN 'FIELD' ELSE 'RETURN' END AS origin
         FROM app.inventory_custody_events e
         JOIN app.inventory_lots l ON l.id = e.lot_id AND l.institution_id = e.institution_id
         JOIN app.vaccines v ON v.id = l.vaccine_id
-        WHERE e.institution_id = ? AND e.status = 'RETURN_QUARANTINED'
+        WHERE e.institution_id = ? AND e.status IN ('RETURN_QUARANTINED', 'INCIDENT_QUARANTINED')
           AND NOT EXISTS (SELECT 1 FROM app.inventory_movements m WHERE m.custody_event_id = e.id)
-        ORDER BY e.confirmed_at, e.id
+        ORDER BY COALESCE(e.confirmed_at, e.reported_at), e.id
         """, (rs, n) -> new QuarantinedReturn(rs.getObject("id", UUID.class),
             rs.getObject("assignment_id", UUID.class), rs.getObject("lot_id", UUID.class),
             rs.getString("vaccine_name"), rs.getString("lot_number"),
             rs.getObject("expires_on", LocalDate.class), rs.getInt("vial_count"),
             rs.getObject("confirmed_by", UUID.class), rs.getTimestamp("confirmed_at").toInstant(),
-            rs.getString("confirmation_note")), institutionId);
+            rs.getString("confirmation_note"), rs.getString("origin")), institutionId);
   }
 
   /**
-   * Incorpora al saldo en cuarentena una devolución ya confirmada como {@code RETURN_QUARANTINED}.
-   * Cada devolución se incorpora una sola vez y por su cantidad completa.
+   * Incorpora al saldo en cuarentena una devolución confirmada como {@code RETURN_QUARANTINED} o los frascos
+   * que el vacunador reportó en cuarentena ({@code INCIDENT_QUARANTINED}); estos ya salieron de su custodia.
+   * Cada registro se incorpora una sola vez y por su cantidad completa.
    */
   @Transactional
   public DepotMovement incorporateQuarantinedReturn(UUID actor, UUID institution, UUID id,
@@ -461,8 +469,8 @@ public class DepotService {
         institutionId, custodyEventId);
     if (events.isEmpty()) throw new IllegalArgumentException("Devolución no encontrada en la institución.");
     var event = events.getFirst();
-    if (!"RETURN_QUARANTINED".equals(event.status()))
-      throw new IllegalArgumentException("Solo se incorporan devoluciones confirmadas en cuarentena.");
+    if (!"RETURN_QUARANTINED".equals(event.status()) && !"INCIDENT_QUARANTINED".equals(event.status()))
+      throw new IllegalArgumentException("Solo se incorporan frascos registrados en cuarentena.");
     var request = new MovementRequest(id, event.lotId(), event.assignmentId(), "QUARANTINE_RETURN",
         DepotLedger.AVAILABLE, event.vials(), null,
         boundedText(note, 1000, "La incorporación necesita una observación."), null, now(), custodyEventId);

@@ -112,12 +112,13 @@ class InventoryController extends AsyncController {
       });
 
   /// «Mi custodia» (doc 18): saldo del libro por lote del vacunador autenticado.
-  /// Frascos cerrados registrados; no descuenta dosis aplicadas. Solo lectura.
+  /// Frascos cerrados registrados a cargo del vacunador. Solo lectura.
   List<Map<String, dynamic>> myCustody = const [];
 
   Future<void> loadMyCustody(String institution) => execute((token) async {
     myCustody = const [];
     myConsumptionIncidents = const [];
+    myLiquidations = const [];
     myCustody = await api.inventoryList(token, institution, 'my-custody');
     try {
       myConsumptionIncidents =
@@ -125,7 +126,36 @@ class InventoryController extends AsyncController {
     } catch (_) {
       // La custodia se muestra aunque la lista de incidencias no esté disponible.
     }
+    try {
+      myLiquidations =
+          await api.inventoryList(token, institution, 'my-liquidations');
+    } catch (_) {
+      // Igual que las incidencias: no impide ver la custodia.
+    }
   });
+
+  /// Liquidaciones propias, de la más reciente a la más antigua (etapa 4).
+  List<Map<String, dynamic>> myLiquidations = const [];
+
+  /// Lotes por contar, sin el saldo del libro; null si falla (el error queda en [error]).
+  Future<Map<String, dynamic>?> loadLiquidationSheet(String institution) =>
+      _loadObject(institution, 'my-liquidations/sheet');
+
+  Future<Map<String, dynamic>?> loadMyLiquidation(
+    String institution,
+    String id,
+  ) => _loadObject(institution, 'my-liquidations/${Uri.encodeComponent(id)}');
+
+  Future<Map<String, dynamic>?> _loadObject(
+    String institution,
+    String resource,
+  ) async {
+    Map<String, dynamic>? result;
+    await execute((token) async {
+      result = await api.inventoryObject(token, institution, resource);
+    });
+    return result;
+  }
 
   /// Dosis propias con incidencia logística o multidosis pendiente (etapa 3).
   List<Map<String, dynamic>> myConsumptionIncidents = const [];
