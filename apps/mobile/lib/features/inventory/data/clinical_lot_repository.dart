@@ -8,7 +8,7 @@ class ClinicalLot {
   const ClinicalLot({
     required this.id, required this.vaccineId, required this.lotNumber,
     required this.manufacturer, required this.expiresOn,
-    this.provisional = false,
+    this.provisional = false, this.custodyVials,
   });
   final String id;
   final String vaccineId;
@@ -16,6 +16,20 @@ class ClinicalLot {
   final String manufacturer;
   final String expiresOn;
   final bool provisional;
+
+  /// Frascos cerrados en la custodia propia según la última copia descargada; `null` si el lote no
+  /// está en su custodia. Es solo una ayuda de selección, no una cuota: el servidor decide el consumo.
+  final int? custodyVials;
+
+  bool get inCustody => (custodyVials ?? 0) > 0;
+
+  /// Vencido para el día [day] (fecha local), sin hora.
+  bool expiredOn(DateTime day) =>
+      DateTime(day.year, day.month, day.day).isAfter(DateTime.parse(expiresOn));
+
+  ClinicalLot withCustody(int? vials) => ClinicalLot(id: id, vaccineId: vaccineId,
+    lotNumber: lotNumber, manufacturer: manufacturer, expiresOn: expiresOn,
+    provisional: provisional, custodyVials: vials);
 
   Map<String, dynamic> toJson() => {
     'id': id, 'vaccineId': vaccineId, 'lotNumber': lotNumber,
@@ -51,11 +65,37 @@ class ClinicalLotRepository {
         .map((item) => ClinicalLot.fromJson(item as Map<String, dynamic>)).toList();
   }
 
+  /// Lotes de la vacuna: primero los de la custodia propia, cada grupo por vencimiento (FEFO).
   Future<List<ClinicalLot>> forVaccine(String vaccineId) async {
     final key = await _key();
-    final lots = [...await _read(key), ...await _read('$key:provisional')];
-    return lots.where((lot) => lot.vaccineId == vaccineId).toList()
+    final custody = await _custody(key);
+    final lots = [...await _read(key), ...await _read('$key:provisional')]
+        .where((lot) => lot.vaccineId == vaccineId)
+        .map((lot) => lot.provisional ? lot : lot.withCustody(custody[lot.id]))
+        .toList();
+    return lots..sort((a, b) {
+      if (a.inCustody != b.inCustody) return a.inCustody ? -1 : 1;
+      return a.expiresOn.compareTo(b.expiresOn);
+    });
+  }
+
+  /// Lote sugerido: el de la custodia propia que vence primero y no está vencido el [day]. Si dos
+  /// lotes distintos vencen ese mismo día, no se elige a ciegas: devuelve `null`.
+  static ClinicalLot? suggest(List<ClinicalLot> lots, DateTime day) {
+    final usable = lots.where((lot) => lot.inCustody && !lot.expiredOn(day)).toList()
       ..sort((a, b) => a.expiresOn.compareTo(b.expiresOn));
+    if (usable.isEmpty) return null;
+    if (usable.length > 1 && usable[1].expiresOn == usable.first.expiresOn) return null;
+    return usable.first;
+  }
+
+  /// Hay lotes de esta vacuna en la custodia propia (para pedir motivo al usar otro).
+  static bool hasCustody(List<ClinicalLot> lots) => lots.any((lot) => lot.inCustody);
+
+  Future<Map<String, int>> _custody(String key) async {
+    final raw = await database.syncMetadataValue('$key:custody');
+    if (raw == null) return const {};
+    return (jsonDecode(raw) as Map<String, dynamic>).map((k, v) => MapEntry(k, v as int));
   }
 
   Future<ClinicalLot> declare({
@@ -92,5 +132,22 @@ class ClinicalLotRepository {
     final lots = rows.map(ClinicalLot.fromJson).toList();
     if (key != await _key()) return;
     await database.setSyncMetadata(key, jsonEncode(lots.map((e) => e.toJson()).toList()));
+    await _refreshCustody(token, user.institutionId, key);
+  }
+
+  /// Copia de «Mi custodia» (lote → frascos cerrados). Si falla se conserva la anterior: la
+  /// preselección es una ayuda, y sin ella el vacunador sigue eligiendo el lote a mano.
+  Future<void> _refreshCustody(String token, String institutionId, String key) async {
+    try {
+      final rows = await api.inventoryList(token, institutionId, 'my-custody');
+      final held = <String, int>{
+        for (final row in rows)
+          if (((row['heldVials'] as num?) ?? 0) > 0) row['lotId'] as String: (row['heldVials'] as num).toInt(),
+      };
+      if (key != await _key()) return;
+      await database.setSyncMetadata('$key:custody', jsonEncode(held));
+    } catch (_) {
+      // Sin custodia descargada: se mantiene la última copia.
+    }
   }
 }

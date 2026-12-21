@@ -3,15 +3,24 @@ import '../../../../core/auth/offline_access.dart';
 import '../../../inventory/data/clinical_lot_repository.dart';
 import '../attention_controller.dart';
 
+/// Selector del lote de la dosis (doc 19, §5). Preselecciona el lote de la custodia propia que vence
+/// primero (FEFO); usar un lote fuera de la custodia pide un motivo y la dosis quedará como incidencia
+/// logística, nunca rechazada. La copia de custodia es una ayuda local, no una cuota.
 class ClinicalLotPicker extends StatefulWidget {
   const ClinicalLotPicker({super.key, required this.controller,
     required this.offline, required this.vaccineId, this.selected,
-    required this.onSelected});
+    required this.onSelected, this.applicationDate, this.overrideNote,
+    this.onOverrideChanged});
   final AttentionController controller;
   final OfflineAccess offline;
   final String vaccineId;
   final ClinicalLot? selected;
   final ValueChanged<ClinicalLot?> onSelected;
+  final DateTime? applicationDate;
+  final String? overrideNote;
+
+  /// Motivo escrito y si es obligatorio (hay lotes de esta vacuna en la custodia y se eligió otro).
+  final void Function(String? note, bool required)? onOverrideChanged;
 
   @override
   State<ClinicalLotPicker> createState() => _ClinicalLotPickerState();
@@ -22,6 +31,8 @@ class _ClinicalLotPickerState extends State<ClinicalLotPicker> {
   final _number = TextEditingController();
   final _manufacturer = TextEditingController();
   final _search = TextEditingController();
+  final _override = TextEditingController();
+  bool _suggested = false;
   DateTime? _expires;
   bool _declaring = false;
   bool _saving = false;
@@ -32,6 +43,42 @@ class _ClinicalLotPickerState extends State<ClinicalLotPicker> {
     super.initState();
     _lots = widget.controller.localLots(widget.vaccineId);
     _search.text = widget.selected?.lotNumber ?? '';
+    _override.text = widget.overrideNote ?? '';
+    _lots.then((lots) {
+      if (!mounted) return;
+      if (widget.selected == null && !_suggested) {
+        _suggested = true;
+        final suggestion = ClinicalLotRepository.suggest(lots, _day);
+        if (suggestion != null) {
+          _search.text = suggestion.lotNumber;
+          widget.onSelected(suggestion);
+        }
+      }
+      _report(lots, widget.selected);
+    }).catchError((_) {});
+  }
+
+  DateTime get _day => widget.applicationDate ?? DateTime.now();
+
+  /// Lote seleccionado con su custodia actual (el borrador guardado no la conserva).
+  ClinicalLot? _current(List<ClinicalLot> lots, ClinicalLot? selected) {
+    if (selected == null) return null;
+    for (final lot in lots) {
+      if (lot.id == selected.id) return lot;
+    }
+    return selected;
+  }
+
+  bool _needsReason(List<ClinicalLot> lots, ClinicalLot? selected) {
+    final current = _current(lots, selected);
+    return current != null && !current.inCustody && ClinicalLotRepository.hasCustody(lots);
+  }
+
+  void _report(List<ClinicalLot> lots, ClinicalLot? selected) {
+    final note = _override.text.trim();
+    final current = _current(lots, selected);
+    final outside = current != null && !current.inCustody;
+    widget.onOverrideChanged?.call(outside && note.isNotEmpty ? note : null, _needsReason(lots, selected));
   }
 
   @override
@@ -39,6 +86,7 @@ class _ClinicalLotPickerState extends State<ClinicalLotPicker> {
     _number.dispose();
     _manufacturer.dispose();
     _search.dispose();
+    _override.dispose();
     super.dispose();
   }
 
@@ -60,10 +108,12 @@ class _ClinicalLotPickerState extends State<ClinicalLotPicker> {
       if (!mounted) return;
       widget.onSelected(lot);
       _search.text = lot.lotNumber;
+      final lots = widget.controller.localLots(widget.vaccineId);
       setState(() {
         _declaring = false;
-        _lots = widget.controller.localLots(widget.vaccineId);
+        _lots = lots;
       });
+      _report(await lots, lot);
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
     } finally {
@@ -94,20 +144,41 @@ class _ClinicalLotPickerState extends State<ClinicalLotPicker> {
               initialSelection: widget.selected?.id,
               dropdownMenuEntries: lots.map((lot) => DropdownMenuEntry(
                 value: lot.id,
+                // Un lote vencido para la fecha de aplicación no se puede elegir.
+                enabled: !lot.expiredOn(_day),
                 label: '${lot.lotNumber} · ${lot.manufacturer} · ${lot.expiresOn}'
-                    '${lot.provisional ? ' · Provisional' : ''}',
+                    '${lot.provisional ? ' · Provisional' : ''}'
+                    '${lot.inCustody ? ' · En tu custodia: ${lot.custodyVials}' : ''}'
+                    '${lot.expiredOn(_day) ? ' · Vencido' : ''}',
               )).toList(),
-              onSelected: (id) => widget.onSelected(
-                id == null ? null : lots.firstWhere((lot) => lot.id == id)),
+              onSelected: (id) {
+                final lot = id == null ? null : lots.firstWhere((lot) => lot.id == id);
+                widget.onSelected(lot);
+                _report(lots, lot);
+              },
             ),
             if (snapshot.hasError)
               const Text('No se pudo leer el inventario local.')
             else if (lots.isEmpty)
               const Text('No hay lotes descargados para esta vacuna.'),
-            if (widget.selected != null)
-              Text(widget.selected!.provisional
-                  ? 'Lote provisional: pendiente de conciliación.'
-                  : 'Lote seleccionado del inventario local.'),
+            if (_current(lots, widget.selected) case final current?) ...[
+              Text(current.provisional
+                  ? 'Lote provisional: la dosis quedará pendiente de conciliación.'
+                  : current.inCustody
+                      ? 'De tu custodia (${current.custodyVials} frascos según la última descarga).'
+                      : 'Este lote no está en tu custodia: la dosis se registrará y quedará '
+                        'como incidencia logística para que el administrador la concilie.'),
+              if (!current.inCustody) TextField(
+                controller: _override,
+                maxLength: 500,
+                decoration: InputDecoration(
+                  labelText: _needsReason(lots, widget.selected)
+                      ? 'Motivo para usar un lote fuera de tu custodia *'
+                      : 'Motivo (opcional)',
+                ),
+                onChanged: (_) => _report(lots, widget.selected),
+              ),
+            ],
           ]);
         },
       ),

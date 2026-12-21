@@ -52,7 +52,11 @@ public record RegisterDoseRequest(
 
     @Size(max = 500, message = "La observacion no puede superar 500 caracteres.")
     String customObservation,
-    @Valid ProvisionalLot provisionalLot) {
+    @Valid ProvisionalLot provisionalLot,
+
+    /** Motivo del vacunador al usar un lote que no está en su custodia (doc 19, §5). */
+    @Size(max = 500, message = "El motivo del lote no puede superar 500 caracteres.")
+    String lotOverrideNote) {
   public record ProvisionalLot(
       @NotNull UUID id,
       @NotBlank @Size(max = 60) String lotNumber,
@@ -65,6 +69,16 @@ public record RegisterDoseRequest(
       String syringeLot, String diluent, Integer vialCount, String customObservation) {
     this(vaccineId, doseOptionId, pneumococcalTypeOptionId, applicationDate, lotId, lotNumber,
         selectedLaboratoryId, selectedSyringeId, selectedDropperId, selectedObservationId,
-        syringeLot, diluent, vialCount, customObservation, null);
+        syringeLot, diluent, vialCount, customObservation, null, null);
+  }
+
+  public RegisterDoseRequest(UUID vaccineId, UUID doseOptionId, UUID pneumococcalTypeOptionId,
+      Instant applicationDate, UUID lotId, String lotNumber, UUID selectedLaboratoryId,
+      UUID selectedSyringeId, UUID selectedDropperId, UUID selectedObservationId,
+      String syringeLot, String diluent, Integer vialCount, String customObservation,
+      ProvisionalLot provisionalLot) {
+    this(vaccineId, doseOptionId, pneumococcalTypeOptionId, applicationDate, lotId, lotNumber,
+        selectedLaboratoryId, selectedSyringeId, selectedDropperId, selectedObservationId,
+        syringeLot, diluent, vialCount, customObservation, provisionalLot, null);
   }
 }

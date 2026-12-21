@@ -426,6 +426,7 @@ class AttentionController extends AsyncController {
     String? doseId,
     String? lotId,
     Map<String, dynamic>? provisionalLot,
+    String? lotOverrideNote,
   }) async {
     final patient = _patient;
     if (patient == null) {
@@ -478,6 +479,7 @@ class AttentionController extends AsyncController {
           id: doseId,
           lotId: lotId,
           provisionalLot: provisionalLot,
+          lotOverrideNote: lotOverrideNote,
           syringeLot: syringeLot,
           diluent: diluent,
           vialCount: vialCount,

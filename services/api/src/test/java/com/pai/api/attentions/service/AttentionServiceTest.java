@@ -83,7 +83,8 @@ class AttentionServiceTest {
         coordinator,
         mapper,
         new DoseCommandPayloadFactory(new ObjectMapper()),
-        mock(ClinicalLotPolicy.class));
+        lotPolicy(),
+        mock(DoseLogisticsPolicy.class));
   }
 
   private InstitutionEntity institution() {
@@ -279,7 +280,7 @@ class AttentionServiceTest {
                 null,
                 null)))
         .isInstanceOf(InvalidClinicalStateException.class);
-    verify(doses, never()).save(any());
+    verify(doses, never()).saveAndFlush(any());
   }
 
   @Test
@@ -293,7 +294,7 @@ class AttentionServiceTest {
     when(processedOperations.find(OPERATION_ID, AppliedDoseResponse.class))
         .thenReturn(Optional.empty());
     when(catalogPolicy.resolve(any())).thenReturn(selection(vaccineId, doseOptionId));
-    when(doses.save(any(AppliedDoseEntity.class)))
+    when(doses.saveAndFlush(any(AppliedDoseEntity.class)))
         .thenAnswer(invocation -> invocation.getArgument(0));
 
     var response = service.registerDose(
@@ -323,7 +324,7 @@ class AttentionServiceTest {
     assertThat(response.status()).isEqualTo("REGISTERED");
 
     ArgumentCaptor<AppliedDoseEntity> captor = ArgumentCaptor.forClass(AppliedDoseEntity.class);
-    verify(doses).save(captor.capture());
+    verify(doses).saveAndFlush(captor.capture());
     assertThat(captor.getValue().getApplicationDate()).isNotNull();
     verify(audit)
         .record(argThat(record -> record.actorId().equals(ACTOR_ID)
@@ -346,7 +347,7 @@ class AttentionServiceTest {
     assertThatThrownBy(() -> service.cancelDose(
             ACTOR_ID, draft.getId(), applied.getId(), new CancelDoseRequest("otra vez cancelada")))
         .isInstanceOf(InvalidClinicalStateException.class);
-    verify(doses, never()).save(any());
+    verify(doses, never()).saveAndFlush(any());
   }
 
   @Test
@@ -385,5 +386,12 @@ class AttentionServiceTest {
             && record.institutionId().equals(INSTITUTION_ID)
             && record.action() == AuditAction.ATTENTION_COMPLETED
             && record.resourceType() == AuditResourceType.ATTENTION));
+  }
+
+  private static ClinicalLotPolicy lotPolicy() {
+    ClinicalLotPolicy policy = mock(ClinicalLotPolicy.class);
+    org.mockito.Mockito.when(policy.resolve(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+        org.mockito.ArgumentMatchers.any())).thenReturn(new ClinicalLotPolicy.LotReference(null, null, null, false));
+    return policy;
   }
 }

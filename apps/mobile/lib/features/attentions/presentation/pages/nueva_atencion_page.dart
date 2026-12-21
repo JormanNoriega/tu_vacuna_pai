@@ -712,6 +712,7 @@ class _NuevaAtencionPageState extends State<NuevaAtencionPage> {
           doseId: staged.id,
           lotId: staged.lot?.provisional == false ? staged.lot!.id : null,
           provisionalLot: staged.lot?.provisional == true ? staged.lot!.toJson() : null,
+          lotOverrideNote: staged.lotOverrideNote,
           applicationDate: applicationDateIso,
           selectedLaboratoryId: staged.selectedLaboratoryId,
           selectedSyringeId: staged.selectedSyringeId,

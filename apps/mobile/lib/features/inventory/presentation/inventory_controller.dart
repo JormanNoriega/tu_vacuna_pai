@@ -117,8 +117,18 @@ class InventoryController extends AsyncController {
 
   Future<void> loadMyCustody(String institution) => execute((token) async {
     myCustody = const [];
+    myConsumptionIncidents = const [];
     myCustody = await api.inventoryList(token, institution, 'my-custody');
+    try {
+      myConsumptionIncidents =
+          await api.inventoryList(token, institution, 'my-consumption-incidents');
+    } catch (_) {
+      // La custodia se muestra aunque la lista de incidencias no esté disponible.
+    }
   });
+
+  /// Dosis propias con incidencia logística o multidosis pendiente (etapa 3).
+  List<Map<String, dynamic>> myConsumptionIncidents = const [];
 
   /// Libro de una custodia propia; null si falla (el error queda en [error]).
   Future<List<Map<String, dynamic>>?> loadMyCustodyMovements(

@@ -53,6 +53,14 @@ public class AppliedDoseEntity implements org.springframework.data.domain.Persis
   @Column(name = "lot_number")
   private String lotNumber;
 
+  /** Lote real conocido al registrar (FK, etapa 3). */
+  @Column(name = "inventory_lot_id")
+  private UUID inventoryLotId;
+
+  /** Declaración clínica provisional de origen (FK, etapa 3). */
+  @Column(name = "provisional_lot_id")
+  private UUID provisionalLotId;
+
   @Column(name = "application_date", nullable = false)
   private Instant applicationDate;
 
@@ -160,6 +168,8 @@ public class AppliedDoseEntity implements org.springframework.data.domain.Persis
     private String pneumococcalTypeSnapshot;
     private UUID lotId;
     private String lotNumber;
+    private UUID inventoryLotId;
+    private UUID provisionalLotId;
     private UUID selectedLaboratoryId;
     private String selectedLaboratorySnapshot;
     private UUID selectedSyringeId;
@@ -193,6 +203,13 @@ public class AppliedDoseEntity implements org.springframework.data.domain.Persis
     public Builder lot(UUID lotId, String lotNumber) {
       this.lotId = lotId;
       this.lotNumber = lotNumber;
+      return this;
+    }
+
+    /** Referencias separadas: lote real y declaración provisional (pueden coexistir). */
+    public Builder lotReferences(UUID inventoryLotId, UUID provisionalLotId) {
+      this.inventoryLotId = inventoryLotId;
+      this.provisionalLotId = provisionalLotId;
       return this;
     }
 
@@ -284,6 +301,8 @@ public class AppliedDoseEntity implements org.springframework.data.domain.Persis
       dose.pneumococcalTypeSnapshot = pneumococcalTypeSnapshot;
       dose.lotId = lotId;
       dose.lotNumber = lotNumber;
+      dose.inventoryLotId = inventoryLotId;
+      dose.provisionalLotId = provisionalLotId;
       dose.selectedLaboratoryId = selectedLaboratoryId;
       dose.selectedLaboratorySnapshot = selectedLaboratorySnapshot;
       dose.selectedSyringeId = selectedSyringeId;
@@ -335,6 +354,14 @@ public class AppliedDoseEntity implements org.springframework.data.domain.Persis
 
   public UUID getVaccineId() {
     return vaccineId;
+  }
+
+  public UUID getInventoryLotId() {
+    return inventoryLotId;
+  }
+
+  public UUID getProvisionalLotId() {
+    return provisionalLotId;
   }
 
   public UUID getLotId() {

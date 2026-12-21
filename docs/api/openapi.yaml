@@ -2504,6 +2504,151 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /institutions/{institutionId}/inventory/consumption/activation:
+    get:
+      tags: [Inventory]
+      summary: Activación del consumo de dosis de la institución (INVENTORY_READ); 204 si no se ha programado
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvConsumptionActivation'
+        '204':
+          description: Sin activación
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    put:
+      tags: [Inventory]
+      summary: Programa la activación del consumo (INVENTORY_WRITE). Sin enabledAt = ahora; no admite instantes pasados ni cambiar una activación vigente
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvConsumptionActivationRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvConsumptionActivation'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /institutions/{institutionId}/inventory/consumption/reconciliation:
+    get:
+      tags: [Inventory]
+      summary: Bandeja de conciliación del consumo (INVENTORY_READ)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: filter, in: query, required: false, schema: { type: string, enum: [pending, multidose, resolved, all], default: pending } }
+        - { name: vaccinatorId, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InvDoseReconciliation'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /institutions/{institutionId}/inventory/consumption/reconciliation/{doseId}/actions:
+    post:
+      tags: [Inventory]
+      summary: Decisión sobre la resolución logística de una dosis (INVENTORY_WRITE), idempotente por id
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: doseId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvDoseActionRequest'
+      responses:
+        '201':
+          description: Registrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvDoseReconciliation'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /institutions/{institutionId}/inventory/my-consumption-incidents:
+    get:
+      tags: [Inventory]
+      summary: Dosis propias con incidencia logística o multidosis pendiente (ATTENTION_CREATE)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: institutionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InvDoseReconciliation'
+        '400':
+          description: Datos inválidos o regla de negocio incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /institutions/{institutionId}/inventory/delivery-acts:
     get:
       tags: [Inventory]
@@ -3896,6 +4041,7 @@ components:
         diluent: { type: string, nullable: true, maxLength: 120 }
         vialCount: { type: integer, nullable: true }
         customObservation: { type: string, nullable: true, maxLength: 500 }
+        lotOverrideNote: { type: string, nullable: true, maxLength: 500, description: Motivo del vacunador al usar un lote fuera de su custodia (etapa 3) }
     CancelDoseRequest:
       type: object
       required: [operationId, reason]
@@ -3987,14 +4133,14 @@ components:
         lastMovementAt: { type: string, format: date-time, nullable: true }
     InvCustodyMovement:
       type: object
-      required: [id, kind, vials, signedVials, balanceAfter, assignmentId, receiptId, custodyEventId, adoptionId, note, recordedBy, recordedByName, recordedAt]
+      required: [id, kind, vials, signedVials, balanceAfter, assignmentId, receiptId, custodyEventId, adoptionId, note, recordedBy, recordedByName, recordedAt, openVialId, vialNumber, doseId]
       properties:
         id: { type: string, format: uuid }
-        kind: { type: string, enum: [RECEIPT_IN, RETURN_OUT, INCIDENT_OUT, HISTORICAL_OPENING, ADOPTION_CORRECTION_IN, ADOPTION_CORRECTION_OUT] }
+        kind: { type: string, enum: [RECEIPT_IN, RETURN_OUT, INCIDENT_OUT, HISTORICAL_OPENING, ADOPTION_CORRECTION_IN, ADOPTION_CORRECTION_OUT, CONSUMPTION_OPEN, CONSUMPTION_REVERSAL_IN] }
         vials: { type: integer }
         signedVials: { type: integer }
         balanceAfter: { type: integer }
-        assignmentId: { type: string, format: uuid }
+        assignmentId: { type: string, format: uuid, nullable: true }
         receiptId: { type: string, format: uuid, nullable: true }
         custodyEventId: { type: string, format: uuid, nullable: true }
         adoptionId: { type: string, format: uuid, nullable: true }
@@ -4002,6 +4148,66 @@ components:
         recordedBy: { type: string, format: uuid }
         recordedByName: { type: string }
         recordedAt: { type: string, format: date-time }
+        openVialId: { type: string, format: uuid, nullable: true, description: Frasco abierto por consumo (etapa 3) }
+        vialNumber: { type: integer, format: int64, nullable: true }
+        doseId: { type: string, format: uuid, nullable: true, description: Dosis que abrió el frasco }
+    InvConsumptionActivationRequest:
+      type: object
+      properties:
+        enabledAt: { type: string, format: date-time, nullable: true, description: Instante de activación; nulo = ahora }
+    InvConsumptionActivation:
+      type: object
+      required: [enabledAt, enabledBy, enabledByName, recordedAt, effective]
+      properties:
+        enabledAt: { type: string, format: date-time }
+        enabledBy: { type: string, format: uuid }
+        enabledByName: { type: string }
+        recordedAt: { type: string, format: date-time }
+        effective: { type: boolean, description: La activación ya está vigente y no se puede cambiar }
+    InvDoseActionRequest:
+      type: object
+      required: [id, action, note]
+      properties:
+        id: { type: string, format: uuid }
+        action: { type: string, enum: [CONSUME_NOW, DOCUMENT, REVERSE, KEEP] }
+        note: { type: string, maxLength: 1000 }
+    InvDoseAction:
+      type: object
+      required: [id, action, vialNumber, note, recordedBy, recordedByName, recordedAt]
+      properties:
+        id: { type: string, format: uuid }
+        action: { type: string, enum: [CONSUME_NOW, DOCUMENT, REVERSE, KEEP] }
+        vialNumber: { type: integer, format: int64, nullable: true }
+        note: { type: string }
+        recordedBy: { type: string, format: uuid }
+        recordedByName: { type: string }
+        recordedAt: { type: string, format: date-time }
+    InvDoseReconciliation:
+      type: object
+      required: [doseId, attentionId, vaccinatorId, vaccinatorName, vaccineId, vaccineName, lotId, lotNumber, expiresOn, outcome, reason, critical, declaredNote, appliedAt, recordedAt, doseCancelled, state, vialNumber, actions]
+      properties:
+        doseId: { type: string, format: uuid }
+        attentionId: { type: string, format: uuid }
+        vaccinatorId: { type: string, format: uuid }
+        vaccinatorName: { type: string }
+        vaccineId: { type: string, format: uuid }
+        vaccineName: { type: string }
+        lotId: { type: string, format: uuid, nullable: true }
+        lotNumber: { type: string, nullable: true }
+        expiresOn: { type: string, format: date, nullable: true }
+        outcome: { type: string, enum: [CONSUMED, INCIDENT, MULTIDOSE_PENDING] }
+        reason: { type: string, nullable: true, enum: [LOT_UNRESOLVED, NOT_IN_CUSTODY, NO_BALANCE, CUSTODY_INCOMPLETE, EXPIRED_LOT, null] }
+        critical: { type: boolean, description: Lote vencido para la fecha de aplicación }
+        declaredNote: { type: string, nullable: true }
+        appliedAt: { type: string, format: date-time }
+        recordedAt: { type: string, format: date-time }
+        doseCancelled: { type: boolean }
+        state: { type: string, enum: [PENDING, CANCELLED_REVIEW, MULTIDOSE_PENDING, RESOLVED] }
+        vialNumber: { type: integer, format: int64, nullable: true }
+        actions:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvDoseAction'
     InvCustodyAdoption:
       type: object
       required: [id, assignmentId, custodyId, lotId, vaccinatorId, receivedVials, declaredVials, residueVials, adoptedVials, netAdoptedVials, note, adoptedBy, adoptedAt]

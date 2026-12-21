@@ -73,6 +73,7 @@ public class AttentionService {
   private final AttentionMapper mapper;
   private final DoseCommandPayloadFactory dosePayloadFactory;
   private final ClinicalLotPolicy clinicalLots;
+  private final DoseLogisticsPolicy logistics;
 
   public AttentionService(
       AttentionRepository attentions,
@@ -84,7 +85,8 @@ public class AttentionService {
       IdempotencyCoordinator coordinator,
       AttentionMapper mapper,
       DoseCommandPayloadFactory dosePayloadFactory,
-      ClinicalLotPolicy clinicalLots) {
+      ClinicalLotPolicy clinicalLots,
+      DoseLogisticsPolicy logistics) {
     this.attentions = attentions;
     this.doses = doses;
     this.patientScope = patientScope;
@@ -95,6 +97,7 @@ public class AttentionService {
     this.mapper = mapper;
     this.dosePayloadFactory = dosePayloadFactory;
     this.clinicalLots = clinicalLots;
+    this.logistics = logistics;
   }
 
   @Transactional
@@ -288,14 +291,15 @@ public class AttentionService {
                   request.selectedObservationId()));
 
           VaccineFlyweight vaccine = selection.vaccine();
+          ClinicalLotPolicy.LotReference lot = clinicalLots.resolve(actorId, institutionId, request);
 
           AppliedDoseEntity dose =
               AppliedDoseEntity.builder()
                   .id(doseId)
                   .attentionId(attentionId)
                   .applicationDate(request.applicationDate())
-                  .lot(clinicalLots.resolve(actorId, institutionId, request),
-                      Strings.blankToNull(request.lotNumber()))
+                  .lot(lot.lotId(), Strings.blankToNull(request.lotNumber()))
+                  .lotReferences(lot.inventoryLotId(), lot.provisionalLotId())
                   .vaccine(
                       selection.vaccineId(),
                       vaccine.getName(),
@@ -314,7 +318,11 @@ public class AttentionService {
                       request.vialCount(),
                       Strings.blankToNull(request.customObservation()))
                   .build();
-          doses.save(dose);
+          doses.saveAndFlush(dose);
+          // Misma transacción: si el efecto logístico falla, la dosis tampoco queda (doc 19).
+          logistics.settle(actor.getId(), new DoseLogisticsPolicy.RegisteredDose(
+              dose.getId(), institutionId, attention.getProfessionalId(), selection.vaccineId(),
+              dose.getApplicationDate(), lot, Strings.blankToNull(request.lotOverrideNote())));
           return new IdempotencyCoordinator.WriteResult<>(
               dose.getId(), mapper.toDoseResponse(dose));
         });

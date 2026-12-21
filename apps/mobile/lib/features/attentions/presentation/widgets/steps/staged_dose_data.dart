@@ -26,17 +26,24 @@ class StagedDose {
     this.customObservation,
     this.isCompleted = false,
     this.lot,
+    this.lotOverrideNote,
     String? id,
   }) : id = id ?? uuidV4();
 
   final String id;
   ClinicalLot? lot;
 
+  /// Motivo para usar un lote fuera de la custodia propia (etapa 3, doc 19).
+  String? lotOverrideNote;
+
+  /// Lo informa el selector de lote; no se guarda en el borrador (se recalcula al abrirlo).
+  bool lotOverrideRequired = false;
+
   Map<String, dynamic> toJson() => {
     'id': id, 'vaccineId': vaccineId, 'doseOptionId': doseOptionId,
     'vaccineName': vaccineName, 'doseDisplayName': doseDisplayName,
     'applicationDate': applicationDate.toIso8601String(),
-    'lotNumber': lotNumber, 'lot': lot?.toJson(),
+    'lotNumber': lotNumber, 'lot': lot?.toJson(), 'lotOverrideNote': lotOverrideNote,
     'selectedLaboratoryId': selectedLaboratoryId, 'laboratoryName': laboratoryName,
     'selectedSyringeId': selectedSyringeId, 'syringeName': syringeName,
     'syringeLot': syringeLot, 'selectedDropperId': selectedDropperId,
@@ -57,6 +64,7 @@ class StagedDose {
     applicationDate: DateTime.parse(data['applicationDate'] as String),
     lotNumber: data['lotNumber'] as String? ?? '',
     lot: data['lot'] == null ? null : ClinicalLot.fromJson(data['lot'] as Map<String, dynamic>),
+    lotOverrideNote: data['lotOverrideNote'] as String?,
     selectedLaboratoryId: data['selectedLaboratoryId'] as String?,
     laboratoryName: data['laboratoryName'] as String?,
     selectedSyringeId: data['selectedSyringeId'] as String?,

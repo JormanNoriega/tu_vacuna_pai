@@ -253,6 +253,10 @@ class _Step3VaccinesStepState extends State<Step3VaccinesStep>
       AppSnackbar.warning(context, 'El lote está vencido para la fecha de aplicación.');
       return;
     }
+    if (current.lotOverrideRequired && (current.lotOverrideNote ?? '').trim().isEmpty) {
+      AppSnackbar.warning(context, 'Indica por qué usas un lote que no está en tu custodia.');
+      return;
+    }
 
     final syringes = vaccine.operationalOptions
         .where((o) => o.fieldType == 'SYRINGE')
@@ -1052,11 +1056,17 @@ class _Step3VaccinesStepState extends State<Step3VaccinesStep>
               offline: widget.offline,
               vaccineId: vaccine.vaccineId,
               selected: currentDose.lot,
+              applicationDate: currentDose.applicationDate,
+              overrideNote: currentDose.lotOverrideNote,
               onSelected: (lot) => setState(() {
                 currentDose.lot = lot;
                 currentDose.lotNumber = lot?.lotNumber ?? '';
                 _lotController.text = currentDose.lotNumber;
               }),
+              onOverrideChanged: (note, required) {
+                currentDose.lotOverrideNote = note;
+                currentDose.lotOverrideRequired = required;
+              },
             ),
             const SizedBox(height: 12),
 

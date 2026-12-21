@@ -6,6 +6,7 @@ import type {
   DepotLot, DepotMovement, DifferenceResolution, Intake, IntakeSummary, InventoryCount, CountSummary,
   Lot, Movement, Participant, PendingClinicalLot, PendingFollowUp, QuarantinedReturn,
   Custody, CustodyAdoption, CustodyMovement, DeliveryAct, PendingHistorical,
+  ConsumptionActivation, DoseReconciliation,
 } from './types'
 
 const base = (institutionId: string) => `/institutions/${encodeURIComponent(institutionId)}/inventory`
@@ -89,6 +90,20 @@ export const useDeliveryActs = (i: string) =>
 export const useDeliveryAct = (i: string, actId: string) =>
   useInv(i, ['delivery-acts', actId], () =>
     unwrap<DeliveryAct>(api.GET('/institutions/{institutionId}/inventory/delivery-acts/{actId}', { params: { path: { institutionId: i, actId } } })))
+
+// Consumo de dosis (etapa 3).
+export const useConsumptionActivation = (i: string) =>
+  useInv(i, ['consumption', 'activation'], async () => {
+    // 204 = la institución aún no programó la activación (no es un error).
+    const call = api.GET('/institutions/{institutionId}/inventory/consumption/activation', P(i))
+    if ((await call).response.status === 204) return null
+    return unwrap<ConsumptionActivation>(call)
+  })
+export type ReconciliationFilter = 'pending' | 'multidose' | 'resolved' | 'all'
+export const useReconciliation = (i: string, filter: ReconciliationFilter) =>
+  useInv(i, ['consumption', 'reconciliation', filter], () =>
+    unwrap<DoseReconciliation[]>(api.GET('/institutions/{institutionId}/inventory/consumption/reconciliation',
+      { params: { path: { institutionId: i }, query: { filter } } })))
 
 /**
  * Escritura de inventario. El cuerpo lleva su propio UUID (id/movementId/operationId)

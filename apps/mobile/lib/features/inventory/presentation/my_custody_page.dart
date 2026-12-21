@@ -109,7 +109,8 @@ class _MyCustodyPageState extends State<MyCustodyPage> {
               _Notice(
                 text: incomplete
                     ? 'Tienes $held frascos registrados, pero hay entregas anteriores que el administrador aún no revisa: tu saldo está incompleto.'
-                    : 'Tienes $held frascos cerrados registrados. Aún no se descuentan las dosis aplicadas.',
+                    : 'Tienes $held frascos cerrados registrados. Desde que tu institución activa el '
+                      'consumo, cada dosis monodosis aplicada descuenta un frasco.',
                 warning: incomplete,
               ),
               const SizedBox(height: 12),
@@ -124,6 +125,19 @@ class _MyCustodyPageState extends State<MyCustodyPage> {
                 ),
               for (final c in custodies)
                 _CustodyCard(custody: c, onTap: () => _openLedger(c)),
+              if (widget.controller.myConsumptionIncidents.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                const Text('Dosis por conciliar',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                const SizedBox(height: 4),
+                const Text(
+                  'Están registradas; el administrador revisa su efecto en las existencias.',
+                  style: TextStyle(color: AppColors.slate, fontSize: 13),
+                ),
+                const SizedBox(height: 8),
+                for (final d in widget.controller.myConsumptionIncidents)
+                  _IncidentTile(dose: d),
+              ],
             ],
           ],
         ),
@@ -224,7 +238,47 @@ const _movementLabels = {
   'HISTORICAL_OPENING': 'Entrega anterior adoptada',
   'ADOPTION_CORRECTION_IN': 'Corrección (+)',
   'ADOPTION_CORRECTION_OUT': 'Corrección (−)',
+  'CONSUMPTION_OPEN': 'Dosis aplicada (frasco abierto)',
+  'CONSUMPTION_REVERSAL_IN': 'Consumo revertido',
 };
+
+const _reasonLabels = {
+  'LOT_UNRESOLVED': 'Lote provisional sin identificar',
+  'NOT_IN_CUSTODY': 'Lote fuera de tu custodia',
+  'NO_BALANCE': 'Sin frascos en tu custodia',
+  'CUSTODY_INCOMPLETE': 'Custodia incompleta',
+  'EXPIRED_LOT': 'Lote vencido a la fecha de aplicación',
+};
+
+class _IncidentTile extends StatelessWidget {
+  const _IncidentTile({required this.dose});
+  final Map<String, dynamic> dose;
+
+  @override
+  Widget build(BuildContext context) {
+    final critical = dose['critical'] == true;
+    final multidose = dose['state'] == 'MULTIDOSE_PENDING';
+    final applied = DateTime.tryParse('${dose['appliedAt']}')?.toLocal();
+    final reason = multidose
+        ? 'Multidosis: pendiente de reglas de consumo'
+        : _reasonLabels[dose['reason']] ?? (dose['doseCancelled'] == true ? 'Dosis anulada en revisión' : 'Pendiente');
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        leading: Icon(
+          critical ? Icons.error_outline : Icons.pending_actions_outlined,
+          color: critical ? Theme.of(context).colorScheme.error : AppColors.slate,
+        ),
+        title: Text('${dose['vaccineName']} · lote ${dose['lotNumber'] ?? 'sin lote'}'),
+        subtitle: Text([
+          reason,
+          if (applied != null)
+            '${applied.day.toString().padLeft(2, '0')}/${applied.month.toString().padLeft(2, '0')}/${applied.year}',
+        ].join(' · ')),
+      ),
+    );
+  }
+}
 
 class _LedgerSheet extends StatelessWidget {
   const _LedgerSheet({required this.custody, required this.movements});

@@ -165,7 +165,7 @@ class PostgresOfflineIntegrationTest {
   }
 
   private UUID declare(UUID declaration) {
-    return tx.execute(s -> clinical.resolve(actor, institution, request(declaration, "Maker")));
+    return tx.execute(s -> clinical.resolve(actor, institution, request(declaration, "Maker")).lotId());
   }
 
   private UUID resolved(UUID declaration) {

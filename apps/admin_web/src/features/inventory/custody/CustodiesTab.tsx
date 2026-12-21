@@ -12,7 +12,7 @@ type Group = { vaccinatorId: string; vaccinatorName: string; rows: Custody[]; he
 
 /**
  * Custodia por vacunador y lote. «En custodia» es el saldo del libro (frascos cerrados registrados);
- * todavía no descuenta dosis aplicadas. Si hay entregas anteriores sin adoptar, la custodia se marca
+ * desde la activación del consumo descuenta los frascos monodosis abiertos por dosis aplicadas. Si hay entregas anteriores sin adoptar, la custodia se marca
  * incompleta: lo no adoptado no se suma ni se presenta como cero.
  */
 export function CustodiesTab({ institutionId, canWrite }: { institutionId: string; canWrite: boolean }) {

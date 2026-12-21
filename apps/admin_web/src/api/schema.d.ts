@@ -4143,6 +4143,254 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/institutions/{institutionId}/inventory/consumption/activation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Activación del consumo de dosis de la institución (INVENTORY_READ); 204 si no se ha programado */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvConsumptionActivation"];
+                    };
+                };
+                /** @description Sin activación */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        /** Programa la activación del consumo (INVENTORY_WRITE). Sin enabledAt = ahora; no admite instantes pasados ni cambiar una activación vigente */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["InvConsumptionActivationRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvConsumptionActivation"];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/institutions/{institutionId}/inventory/consumption/reconciliation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bandeja de conciliación del consumo (INVENTORY_READ) */
+        get: {
+            parameters: {
+                query?: {
+                    filter?: "pending" | "multidose" | "resolved" | "all";
+                    vaccinatorId?: string;
+                };
+                header?: never;
+                path: {
+                    institutionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvDoseReconciliation"][];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/institutions/{institutionId}/inventory/consumption/reconciliation/{doseId}/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decisión sobre la resolución logística de una dosis (INVENTORY_WRITE), idempotente por id */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                    doseId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["InvDoseActionRequest"];
+                };
+            };
+            responses: {
+                /** @description Registrada */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvDoseReconciliation"];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/institutions/{institutionId}/inventory/my-consumption-incidents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dosis propias con incidencia logística o multidosis pendiente (ATTENTION_CREATE) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    institutionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvDoseReconciliation"][];
+                    };
+                };
+                /** @description Datos inválidos o regla de negocio incumplida */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/institutions/{institutionId}/inventory/delivery-acts": {
         parameters: {
             query?: never;
@@ -5851,6 +6099,8 @@ export interface components {
             diluent?: string | null;
             vialCount?: number | null;
             customObservation?: string | null;
+            /** @description Motivo del vacunador al usar un lote fuera de su custodia (etapa 3) */
+            lotOverrideNote?: string | null;
         };
         CancelDoseRequest: {
             /** Format: uuid */
@@ -5954,12 +6204,12 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "RECEIPT_IN" | "RETURN_OUT" | "INCIDENT_OUT" | "HISTORICAL_OPENING" | "ADOPTION_CORRECTION_IN" | "ADOPTION_CORRECTION_OUT";
+            kind: "RECEIPT_IN" | "RETURN_OUT" | "INCIDENT_OUT" | "HISTORICAL_OPENING" | "ADOPTION_CORRECTION_IN" | "ADOPTION_CORRECTION_OUT" | "CONSUMPTION_OPEN" | "CONSUMPTION_REVERSAL_IN";
             vials: number;
             signedVials: number;
             balanceAfter: number;
             /** Format: uuid */
-            assignmentId: string;
+            assignmentId: string | null;
             /** Format: uuid */
             receiptId: string | null;
             /** Format: uuid */
@@ -5972,6 +6222,91 @@ export interface components {
             recordedByName: string;
             /** Format: date-time */
             recordedAt: string;
+            /**
+             * Format: uuid
+             * @description Frasco abierto por consumo (etapa 3)
+             */
+            openVialId: string | null;
+            /** Format: int64 */
+            vialNumber: number | null;
+            /**
+             * Format: uuid
+             * @description Dosis que abrió el frasco
+             */
+            doseId: string | null;
+        };
+        InvConsumptionActivationRequest: {
+            /**
+             * Format: date-time
+             * @description Instante de activación; nulo = ahora
+             */
+            enabledAt?: string | null;
+        };
+        InvConsumptionActivation: {
+            /** Format: date-time */
+            enabledAt: string;
+            /** Format: uuid */
+            enabledBy: string;
+            enabledByName: string;
+            /** Format: date-time */
+            recordedAt: string;
+            /** @description La activación ya está vigente y no se puede cambiar */
+            effective: boolean;
+        };
+        InvDoseActionRequest: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            action: "CONSUME_NOW" | "DOCUMENT" | "REVERSE" | "KEEP";
+            note: string;
+        };
+        InvDoseAction: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            action: "CONSUME_NOW" | "DOCUMENT" | "REVERSE" | "KEEP";
+            /** Format: int64 */
+            vialNumber: number | null;
+            note: string;
+            /** Format: uuid */
+            recordedBy: string;
+            recordedByName: string;
+            /** Format: date-time */
+            recordedAt: string;
+        };
+        InvDoseReconciliation: {
+            /** Format: uuid */
+            doseId: string;
+            /** Format: uuid */
+            attentionId: string;
+            /** Format: uuid */
+            vaccinatorId: string;
+            vaccinatorName: string;
+            /** Format: uuid */
+            vaccineId: string;
+            vaccineName: string;
+            /** Format: uuid */
+            lotId: string | null;
+            lotNumber: string | null;
+            /** Format: date */
+            expiresOn: string | null;
+            /** @enum {string} */
+            outcome: "CONSUMED" | "INCIDENT" | "MULTIDOSE_PENDING";
+            /** @enum {string|null} */
+            reason: "LOT_UNRESOLVED" | "NOT_IN_CUSTODY" | "NO_BALANCE" | "CUSTODY_INCOMPLETE" | "EXPIRED_LOT" | null;
+            /** @description Lote vencido para la fecha de aplicación */
+            critical: boolean;
+            declaredNote: string | null;
+            /** Format: date-time */
+            appliedAt: string;
+            /** Format: date-time */
+            recordedAt: string;
+            doseCancelled: boolean;
+            /** @enum {string} */
+            state: "PENDING" | "CANCELLED_REVIEW" | "MULTIDOSE_PENDING" | "RESOLVED";
+            /** Format: int64 */
+            vialNumber: number | null;
+            actions: components["schemas"]["InvDoseAction"][];
         };
         InvCustodyAdoption: {
             /** Format: uuid */

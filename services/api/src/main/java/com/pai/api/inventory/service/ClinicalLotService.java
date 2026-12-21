@@ -2,6 +2,7 @@ package com.pai.api.inventory.service;
 
 import com.pai.api.attentions.dto.RegisterDoseRequest;
 import com.pai.api.attentions.service.ClinicalLotPolicy;
+import com.pai.api.attentions.service.ClinicalLotPolicy.LotReference;
 import com.pai.api.identity.service.DataScope;
 import com.pai.api.identity.service.IdentityService;
 import java.time.LocalDate;
@@ -63,7 +64,7 @@ public class ClinicalLotService implements ClinicalLotPolicy {
 
   @Override
   @Transactional
-  public UUID resolve(UUID actorId, UUID institutionId, RegisterDoseRequest request) {
+  public LotReference resolve(UUID actorId, UUID institutionId, RegisterDoseRequest request) {
     var provisional = request.provisionalLot();
     if (request.lotId() != null && provisional != null)
       throw new IllegalArgumentException("Selecciona un lote o declara uno provisional.");
@@ -78,15 +79,14 @@ public class ClinicalLotService implements ClinicalLotPolicy {
       if (!lot.vaccineId().equals(request.vaccineId()) ||
           !lot.lotNumber().equalsIgnoreCase(request.lotNumber()))
         throw new IllegalArgumentException("El lote no corresponde a la vacuna o al número indicado.");
-      validateExpiry(lot.expiresOn(), request);
-      return lot.id();
+      return new LotReference(lot.id(), lot.id(), null, expired(lot.expiresOn(), request));
     }
     if (provisional == null || provisional.id() == null || provisional.expiresOn() == null
         || provisional.manufacturer() == null || provisional.manufacturer().isBlank()
         || provisional.lotNumber() == null || provisional.lotNumber().isBlank()
         || !provisional.lotNumber().equals(request.lotNumber()))
       throw new IllegalArgumentException("Selecciona un lote existente o declara un lote provisional completo.");
-    validateExpiry(provisional.expiresOn(), request);
+    boolean expired = expired(provisional.expiresOn(), request);
     // Mismo orden que InventoryService: institución antes de declaración/lote.
     // Así una creación concurrente no deja una declaración sin conciliar.
     var institutions = db.query("SELECT id FROM app.institutions WHERE id = ? FOR UPDATE",
@@ -112,14 +112,18 @@ public class ClinicalLotService implements ClinicalLotPolicy {
         + "AND l.expires_on = p.expires_on HAVING count(*) = 1) "
         + "WHERE p.id = ? AND p.resolved_lot_id IS NULL",
         provisional.id());
-    return db.queryForObject("SELECT coalesce(resolved_lot_id, id) FROM app.clinical_provisional_lots "
+    UUID resolved = db.queryForObject("SELECT resolved_lot_id FROM app.clinical_provisional_lots "
         + "WHERE id = ?", UUID.class, provisional.id());
+    return new LotReference(resolved == null ? provisional.id() : resolved, resolved, provisional.id(), expired);
   }
 
-  private void validateExpiry(LocalDate expires, RegisterDoseRequest request) {
+  /**
+   * Vencido para la fecha de aplicación (hora de Colombia). No rechaza: la dosis ya se aplicó y se
+   * conserva con una incidencia crítica; el bloqueo previo está en la selección del lote.
+   */
+  static boolean expired(LocalDate expires, RegisterDoseRequest request) {
     if (request.applicationDate() == null)
       throw new IllegalArgumentException("La fecha de aplicación es obligatoria.");
-    if (request.applicationDate().atZone(OPERATIONAL_ZONE).toLocalDate().isAfter(expires))
-      throw new IllegalArgumentException("El lote está vencido para la fecha de aplicación.");
+    return request.applicationDate().atZone(OPERATIONAL_ZONE).toLocalDate().isAfter(expires);
   }
 }

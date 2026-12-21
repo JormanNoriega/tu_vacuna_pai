@@ -20,7 +20,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 
-/** El vencimiento del lote se juzga con la fecha local de Colombia, igual que el despacho. */
+/**
+ * El vencimiento del lote se juzga con la fecha local de Colombia, igual que el despacho. Desde la
+ * etapa 3 un lote vencido no rechaza la dosis (ya se aplicó): se marca para la incidencia crítica.
+ */
 class ClinicalLotServiceExpiryTest {
   private static final LocalDate EXPIRY = LocalDate.of(2026, 12, 20);
 
@@ -44,17 +47,26 @@ class ClinicalLotServiceExpiryTest {
     // 20:00 en Bogotá del día de vencimiento = 01:00 UTC del día siguiente.
     var request = dose(Instant.parse("2026-12-21T01:00:00Z"));
 
-    assertThat(service.resolve(UUID.randomUUID(), institution, request)).isEqualTo(lot);
+    var reference = service.resolve(UUID.randomUUID(), institution, request);
+    assertThat(reference.lotId()).isEqualTo(lot);
+    assertThat(reference.inventoryLotId()).isEqualTo(lot);
+    assertThat(reference.expired()).isFalse();
   }
 
   @Test
-  void rejectsDoseAppliedOnTheDayAfterExpiryInBogota() {
+  void flagsWithoutRejectingDoseAppliedOnTheDayAfterExpiryInBogota() {
     // 00:30 en Bogotá del día siguiente al vencimiento.
     var request = dose(Instant.parse("2026-12-21T05:30:00Z"));
 
-    assertThatThrownBy(() -> service.resolve(UUID.randomUUID(), institution, request))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("vencido");
+    var reference = service.resolve(UUID.randomUUID(), institution, request);
+    assertThat(reference.inventoryLotId()).isEqualTo(lot);
+    assertThat(reference.expired()).isTrue();
+  }
+
+  @Test
+  void stillRequiresTheApplicationDate() {
+    assertThatThrownBy(() -> service.resolve(UUID.randomUUID(), institution, dose(null)))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   private RegisterDoseRequest dose(Instant appliedAt) {

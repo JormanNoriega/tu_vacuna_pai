@@ -208,6 +208,17 @@ Diseño e implementación en el [doc 18](18-diseno-etapa-2-custodia.md#13-implem
 | H6 | Parcial: el límite de devolución y novedades se aplica también al saldo de la custodia (libro por vacunador y lote), que nunca queda negativo, aun con operaciones simultáneas. Falta descontar las dosis aplicadas, que corresponde a la etapa 3 (consumo). |
 | — | «Con vacunadores» del depósito dejó de ser una cifra informativa calculada por entrega: es la suma de los saldos de custodia, y una entrega anterior sin adoptar marca la custodia como incompleta. |
 
+### Estado tras la etapa 3 (2026-12-20)
+
+Diseño e implementación en el [doc 19](19-diseno-etapa-3-consumo.md#13-implementación-2026-12-20).
+
+| # | Resultado |
+|---|---|
+| H3 | Corregido: `applied_doses.inventory_lot_id` y `provisional_lot_id` con FK; `lot_id` se conserva. |
+| H5 | Corregido sin rechazar dosis: un lote fuera de la custodia genera la incidencia `NOT_IN_CUSTODY` (con el motivo del vacunador) y el móvil prioriza la custodia propia. |
+| H6 | Corregido: el consumo descuenta la custodia, así que una devolución ya no puede superar lo que queda tras aplicar. |
+| — | Lote vencido: el móvil impide elegirlo; si llega una dosis aplicada con lote vencido, se conserva con la incidencia crítica `EXPIRED_LOT`. |
+
 ---
 
 ## 9. Riesgos de sincronización offline

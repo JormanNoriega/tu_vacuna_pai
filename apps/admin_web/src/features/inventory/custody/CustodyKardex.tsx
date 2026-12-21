@@ -5,7 +5,7 @@ import { EmptyState, ErrorBanner, Field, Input, Select, Table } from '../../../c
 import { useOperationId } from '../../../components/useOperationId'
 import { formatDateTime } from '../../../lib/dates'
 import { useCustodyAdoptions, useCustodyMovements, useInvPost } from '../api'
-import { custodyMovementLabel, type Custody, type CustodyAdoption } from '../types'
+import { custodyMovementLabel, vialCode, type Custody, type CustodyAdoption } from '../types'
 
 /** Libro de una custodia con su saldo corrido, y las adopciones históricas con su corrección. */
 export function CustodyKardex({ institutionId, custody, canWrite }: { institutionId: string; custody: Custody; canWrite: boolean }) {
@@ -32,7 +32,11 @@ export function CustodyKardex({ institutionId, custody, canWrite }: { institutio
             <td className={`font-mono tabular-nums ${m.signedVials < 0 ? 'text-danger' : 'text-primary'}`}>{m.signedVials > 0 ? '+' : '−'}{Math.abs(m.signedVials)}</td>
             <td className="font-mono tabular-nums">{m.balanceAfter}</td>
             <td className="text-muted">{m.recordedByName}</td>
-            <td className="text-muted">{m.note}</td>
+            <td className="text-muted">
+              {m.vialNumber != null && <span className="font-mono">{vialCode(m.vialNumber)}</span>}
+              {m.vialNumber != null && m.note && ' · '}
+              {m.note}
+            </td>
           </tr>
         ))}
       </Table>

@@ -119,4 +119,37 @@ export const custodyMovementLabel: Record<string, string> = {
   HISTORICAL_OPENING: 'Adopción de entrega anterior',
   ADOPTION_CORRECTION_IN: 'Corrección de adopción (+)',
   ADOPTION_CORRECTION_OUT: 'Corrección de adopción (−)',
+  CONSUMPTION_OPEN: 'Consumo: frasco abierto por una dosis',
+  CONSUMPTION_REVERSAL_IN: 'Reversión de consumo (dosis anulada)',
 }
+
+// Consumo de dosis (etapa 3, doc 19).
+export type ConsumptionActivation = Schemas['InvConsumptionActivation']
+export type DoseReconciliation = Schemas['InvDoseReconciliation']
+export type DoseAction = Schemas['InvDoseAction']
+
+/** Motivo de la incidencia logística: nunca impidió registrar la dosis. */
+export const consumptionReasonLabel: Record<string, string> = {
+  LOT_UNRESOLVED: 'Lote sin identificar (provisional)',
+  NOT_IN_CUSTODY: 'Lote que no está en su custodia',
+  NO_BALANCE: 'Sin frascos cerrados en custodia',
+  CUSTODY_INCOMPLETE: 'Custodia incompleta (historia sin adoptar)',
+  EXPIRED_LOT: 'Lote vencido a la fecha de aplicación',
+}
+
+export const reconciliationStateLabel: Record<string, string> = {
+  PENDING: 'Incidencia pendiente',
+  CANCELLED_REVIEW: 'Dosis anulada: revisar consumo',
+  MULTIDOSE_PENDING: 'Multidosis pendiente',
+  RESOLVED: 'Resuelta',
+}
+
+export const doseActionLabel: Record<string, string> = {
+  CONSUME_NOW: 'Consumida desde la custodia',
+  DOCUMENT: 'Documentada sin efecto en existencias',
+  REVERSE: 'Consumo revertido: frasco devuelto a la custodia',
+  KEEP: 'Consumo mantenido',
+}
+
+/** Número visible del frasco abierto (para anotar en la etiqueta física). */
+export const vialCode = (n: number | null | undefined) => (n == null ? null : `F-${String(n).padStart(6, '0')}`)

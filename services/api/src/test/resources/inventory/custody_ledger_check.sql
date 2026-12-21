@@ -4,7 +4,8 @@
 -- 3) Cada movimiento concuerda con su fuente (misma entrega, misma cantidad, tipo coherente).
 -- El signo de cada tipo replica CustodyLedgerService.sign; si se agrega un tipo, actualizar ambos.
 WITH signed AS (
-  SELECT m.*, CASE WHEN m.kind IN ('RECEIPT_IN', 'HISTORICAL_OPENING', 'ADOPTION_CORRECTION_IN')
+  SELECT m.*, CASE WHEN m.kind IN ('RECEIPT_IN', 'HISTORICAL_OPENING', 'ADOPTION_CORRECTION_IN',
+    'CONSUMPTION_REVERSAL_IN')
     THEN m.vial_count ELSE -m.vial_count END AS delta
   FROM app.inventory_custody_movements m),
 per_assignment AS (

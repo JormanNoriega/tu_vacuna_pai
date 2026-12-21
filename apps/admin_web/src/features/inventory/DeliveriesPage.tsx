@@ -6,12 +6,14 @@ import { Tabs } from '../../components/ui'
 import { AssignmentsTab } from './AssignmentsTab'
 import { CampaignsTab } from './CampaignsTab'
 import { CustodyEventsTab } from './CustodyEventsTab'
+import { ReconciliationTab } from './consumption/ReconciliationTab'
 import { CustodiesTab } from './custody/CustodiesTab'
 import { DeliveryActsTab } from './custody/DeliveryActsTab'
 
-type Tab = 'custodias' | 'actas' | 'entregas' | 'jornadas' | 'devoluciones'
+type Tab = 'custodias' | 'conciliacion' | 'actas' | 'entregas' | 'jornadas' | 'devoluciones'
 const tabs: { value: Tab; label: string }[] = [
   { value: 'custodias', label: 'Custodia por vacunador' },
+  { value: 'conciliacion', label: 'Pendientes de conciliación' },
   { value: 'actas', label: 'Actas de entrega' },
   { value: 'entregas', label: 'Entregas por lote' },
   { value: 'jornadas', label: 'Jornadas y campañas' },
@@ -27,9 +29,10 @@ export function DeliveriesPage() {
   if (!institutionId) return null
   return (
     <>
-      <PageHeader title="Entregas y custodia" description="Frascos bajo responsabilidad de cada vacunador, actas de entrega, jornadas y devoluciones." />
+      <PageHeader title="Entregas y custodia" description="Frascos bajo responsabilidad de cada vacunador, consumo de dosis, actas de entrega, jornadas y devoluciones." />
       <Tabs value={tab} onChange={(v) => setParams({ tab: v })} items={tabs} />
       {tab === 'custodias' && <CustodiesTab institutionId={institutionId} canWrite={canWrite} />}
+      {tab === 'conciliacion' && <ReconciliationTab institutionId={institutionId} canWrite={canWrite} />}
       {tab === 'actas' && <DeliveryActsTab institutionId={institutionId} canWrite={canWrite} />}
       {tab === 'entregas' && <AssignmentsTab institutionId={institutionId} canWrite={canWrite} />}
       {tab === 'jornadas' && <CampaignsTab institutionId={institutionId} canWrite={canWrite} />}
